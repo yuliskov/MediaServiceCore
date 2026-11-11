@@ -363,7 +363,17 @@ internal object TvPoTokenProvider {
 
         beforeGenerator()
 
-        val newGenerator = { TvPoTokenWebView4.newPoTokenGenerator(AppService.instance().context, requestKey, challenge, AppClient.TV) }
+        // The /att/get challenge is bound to the visitor: the one of the player requests (see TvPoTokenWebView4.getLegacyChallengeData)
+        val visitorDataOf = {
+            try {
+                appInfo.get()?.visitorData
+            } catch (e: ExecutionException) {
+                null
+            }
+        }
+        val newGenerator = {
+            TvPoTokenWebView4.newPoTokenGenerator(AppService.instance().context, requestKey, challenge, AppClient.TV, visitorDataOf)
+        }
         // BotGuard gets ready while the /tv page comes
         var firstGenerator: PoTokenGenerator? = newGenerator()
         val tvAppInfo = try {

@@ -175,6 +175,12 @@ public class VideoInfo {
         mMergedCaptionTracks = tracks;
     }
 
+    public void copySubtitlesFrom(VideoInfo other) {
+        mCaptionTracks = other.mCaptionTracks;
+        mTranslationLanguages = other.mTranslationLanguages;
+        mMergedCaptionTracks = null;
+    }
+
     public List<TranslationLanguage> getTranslationLanguages() {
         return mTranslationLanguages;
     }

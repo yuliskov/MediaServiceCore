@@ -180,6 +180,22 @@ public class VideoInfoService extends VideoInfoServiceBase {
             }
         }
 
+        // Some videos (e.g. UyZ2OXwtpI0, styled/karaoke captions) return no captions at all to TV and Android clients.
+        // The iOS client still lists them, and its timedtext urls work without a pot.
+        if (!result.hasSubtitles() && result.getClient() != AppClient.IOS) {
+            mUseAuth = false;
+            VideoInfo iosInfo = null;
+            try {
+                iosInfo = getVideoInfoReal(AppClient.IOS, videoId, clickTrackingParams);
+            } catch (Exception e) {
+                e.printStackTrace();
+            }
+            if (iosInfo != null && iosInfo.hasSubtitles()) {
+                Log.d(TAG, "Subtitles taken from the iOS client");
+                result.copySubtitlesFrom(iosInfo);
+            }
+        }
+
         // TV and others has a limited number of auto generated subtitles
         if (needMoreSubtitles(result)) {
             Log.d(TAG, "Enable full list of auto generated subtitles...");

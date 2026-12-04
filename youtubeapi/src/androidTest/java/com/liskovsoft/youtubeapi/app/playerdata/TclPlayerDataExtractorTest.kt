@@ -86,7 +86,7 @@ class TclPlayerDataExtractorTest: BaseVideoInfoApiTest() {
     fun testSabrUrlAccessible() {
         val videoInfo = getVideoInfo(AppClient.TV, TestHelpers.VIDEO_ID_CAPTIONS)
 
-        assertNotNull("Contains adaptive formats error: ${videoInfo.playabilityStatus}", videoInfo.adaptiveFormats)
+        assertNotNull("Contains adaptive formats error: ${videoInfo.playabilityReason}", videoInfo.adaptiveFormats)
 
         decipherFormats(videoInfo)
 

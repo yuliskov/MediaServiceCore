@@ -67,7 +67,7 @@ public abstract class BaseVideoInfoApiTest {
 
     protected void testThatNonLiveVideoInfoContainsRequiredFields(VideoInfo result) {
         List<AdaptiveVideoFormat> formats = result.getAdaptiveFormats();
-        assertNotNull("Contains adaptive formats. Client: " + result.getClient() + " Status: " + result.getPlayabilityStatus(), formats);
+        assertNotNull("Contains adaptive formats. Client: " + result.getClient() + " Status: " + result.getPlayabilityReason(), formats);
         assertNotNull("Contains range", formats.get(0).getIndexRange());
 
         testThatVideoInfoContainsRequiredFields(result);

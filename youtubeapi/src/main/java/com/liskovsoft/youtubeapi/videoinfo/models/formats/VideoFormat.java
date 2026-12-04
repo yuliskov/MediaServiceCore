@@ -91,6 +91,15 @@ public class VideoFormat {
     private int mMaxDvrDurationSec;
     @JsonPath("$.isDrc")
     private boolean mIsDrc;
+    @JsonPath("$.isVb")
+    private boolean mIsVb;
+    // A live stream's caption formats (text/mp4) name the caption track they carry
+    @JsonPath("$.captionTrack.displayName")
+    private String mCaptionName;
+    @JsonPath("$.captionTrack.vssId")
+    private String mCaptionVssId;
+    @JsonPath("$.captionTrack.kind")
+    private String mCaptionKind;
     private VideoUrlHolder mUrlHolder;
 
     public String getUrl() {
@@ -119,6 +128,10 @@ public class VideoFormat {
 
     public boolean isDrc() {
         return mIsDrc;
+    }
+
+    public boolean isVb() {
+        return mIsVb;
     }
 
     public String getContentLength() {
@@ -321,6 +334,16 @@ public class VideoFormat {
                 getWidth(),
                 getHeight(),
                 getITag());
+    }
+
+    /**
+     * Its URL was refused (see FormatUrlRefusedException): the format is the SABR URL's, as when the answer has no URLs (see isBroken)
+     */
+    public void clearUrl() {
+        mUrl = null;
+        mCipher = null;
+        mSignatureCipher = null;
+        getUrlHolder().clear();
     }
 
     public boolean isBroken() {

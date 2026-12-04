@@ -182,7 +182,7 @@ public class VideoInfoService extends VideoInfoServiceBase {
 
         // Some videos (e.g. UyZ2OXwtpI0, styled/karaoke captions) return no captions at all to TV and Android clients.
         // The iOS client still lists them, and its timedtext urls work without a pot.
-        if (!result.hasSubtitles() && result.getClient() != AppClient.IOS) {
+        if (!result.hasSubtitles() && !result.isLive() && result.getClient() != AppClient.IOS) {
             mUseAuth = false;
             VideoInfo iosInfo = null;
             try {

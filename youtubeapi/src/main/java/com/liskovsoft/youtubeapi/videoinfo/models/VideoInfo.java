@@ -234,7 +234,7 @@ public class VideoInfo {
     }
 
     public boolean isUnplayable() {
-        return isUnknownRestricted() || isVisibilityRestricted() || isAgeRestricted() || isPostLiveSabrOnly() || isAdaptiveFormatsBroken();
+        return isUnknownRestricted() || isVisibilityRestricted() || isAgeRestricted() || isPostLiveSabrOnly();
     }
 
     /**
@@ -330,7 +330,7 @@ public class VideoInfo {
     }
 
     public boolean containsAdaptiveVideoInfo() {
-        if (getAdaptiveFormats() == null || isPostLiveSabrOnly() || isAdaptiveFormatsBroken()) {
+        if (getAdaptiveFormats() == null || isPostLiveSabrOnly()) {
             return false;
         }
 

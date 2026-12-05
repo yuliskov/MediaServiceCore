@@ -151,6 +151,14 @@ public class LoungeService {
             } catch (Exception e) {
                 Log.e(TAG, e.getMessage());
                 // Continue to listen whichever is happening.
+                // Offline (e.g. the TV in standby) every request fails at once: without this wait
+                // the loop retries hundreds of times a second and keeps a CPU core busy.
+                try {
+                    Thread.sleep(3_000);
+                } catch (InterruptedException ie) {
+                    Log.e(TAG, "Oops. Stopping. Listening thread interrupted.");
+                    break;
+                }
             }
         }
     }

@@ -110,7 +110,7 @@ internal data class MediaItemFormatInfoImpl(private val playerResult: PlayerResu
         Helpers.toString(ServiceHelper.createInfo(playerResult.getPlayabilityReason(), playerResult.getPlayabilityDescription()))
     }
     private val _isPlayableInEmbed by lazy { playerResult.isPlayableInEmbed() }
-    private val _isUnplayable by lazy { isUnknownRestricted() || isVisibilityRestricted() || isAgeRestricted() || isPostLiveSabrOnly() || isAdaptiveFormatsBroken() }
+    private val _isUnplayable by lazy { isUnknownRestricted() || isVisibilityRestricted() || isAgeRestricted() || isPostLiveSabrOnly() }
 
     /**
      * Refused for the viewer's age (see VideoInfo#isAgeGated)
@@ -265,7 +265,7 @@ internal data class MediaItemFormatInfoImpl(private val playerResult: PlayerResu
         return YouTubeMediaItemStoryboard.from(storyboard)
     }
 
-    override fun isUnplayable() = _isUnplayable || isLiveBroken()
+    override fun isUnplayable() = _isUnplayable
 
     override fun isSynced() = _isSynced
 

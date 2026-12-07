@@ -53,7 +53,7 @@ internal object PoTokenGate {
      */
     private fun getTvPoToken(): String? {
         if (mTvPoToken == null || TvPoTokenProvider.isPotExpired()) {
-            mTvPoToken = TvPoTokenProvider.getPoToken()
+            mTvPoToken = TvPoTokenProvider.getPoToken().result
         }
 
         // The TV poToken is a session one (not bound to the video id)
@@ -146,10 +146,15 @@ internal object PoTokenGate {
         return true
     }
 
+    /**
+     * The WEB poToken's generator, a WebView kept for the token of each video, isn't used by the TV client. The TV one has none to
+     * release: it's closed once its token is made (see TvPoTokenProvider#closeMinted). In the background: the TV fetch isn't held up by
+     * the web token's lock or the main thread (see WebPoTokenProvider#releaseInBackground).
+     */
     private fun releaseOtherProviders(client: AppClient) {
-        when {
-            client.isWebPotRequired -> TvPoTokenProvider.release()
-            client.isTvPotRequired -> WebPoTokenProvider.release()
+        // NOTE: skip tv provider because it doesn't hold any resources
+        if (client.isTvPotRequired) {
+            WebPoTokenProvider.releaseInBackground()
         }
     }
 }

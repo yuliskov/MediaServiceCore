@@ -67,6 +67,8 @@ public class MediaServiceData {
     private boolean mIsMoreSubtitlesUnlocked;
     private boolean mIsLegacyUIEnabled;
     private boolean mIsSabrLiveEnabled;
+    private String mKeptAuthHeader;
+    private String mKeptTvPoToken;
 
     private static class MediaServiceCache extends SharedPreferencesBase {
         private static final String PREF_NAME = MediaServiceCache.class.getSimpleName();
@@ -292,6 +294,32 @@ public class MediaServiceData {
         persistData();
     }
 
+    /**
+     * The authorization header a run made, for the next one (see KeptTokens)
+     */
+    public String getKeptAuthHeader() {
+        return mKeptAuthHeader;
+    }
+
+    public void setKeptAuthHeader(String keptAuthHeader) {
+        mKeptAuthHeader = keptAuthHeader;
+
+        persistData();
+    }
+
+    /**
+     * The TV client's poToken a run made, for the next one (see KeptTokens)
+     */
+    public String getKeptTvPoToken() {
+        return mKeptTvPoToken;
+    }
+
+    public void setKeptTvPoToken(String keptTvPoToken) {
+        mKeptTvPoToken = keptTvPoToken;
+
+        persistData();
+    }
+
     private void restoreData() {
         String data = mGlobalPrefs.getMediaServiceData();
 
@@ -322,6 +350,8 @@ public class MediaServiceData {
         mFailedAppInfo = Helpers.parseItem(split, 24, AppInfoCached::fromString);
         mIsLegacyUIEnabled = Helpers.parseBoolean(split, 25);
         mIsSabrLiveEnabled = Helpers.parseBoolean(split, 26);
+        mKeptAuthHeader = Helpers.parseStr(split, 27);
+        mKeptTvPoToken = Helpers.parseStr(split, 28);
 
         boolean isAppUpdated = mOldAppVersion != null && !Helpers.equals(mOldAppVersion, appVersion);
 
@@ -352,7 +382,7 @@ public class MediaServiceData {
                         null, mEnabledFormats, null, null, mPoToken, mAppInfo,
                         null, mClientData, mHiddenContent, mIsMoreSubtitlesUnlocked,
                         null, mVisitorCookie, null, null, mFailedAppInfo, mIsLegacyUIEnabled,
-                        mIsSabrLiveEnabled));
+                        mIsSabrLiveEnabled, mKeptAuthHeader, mKeptTvPoToken));
     }
 
     private void persistCachedDataInt() {

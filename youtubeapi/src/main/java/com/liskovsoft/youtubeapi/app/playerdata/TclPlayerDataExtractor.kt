@@ -1,17 +1,16 @@
 package com.liskovsoft.youtubeapi.app.playerdata
 
-import com.liskovsoft.youtubeapi.app.nsigsolver.impl.TclChallengeProvider
-import com.liskovsoft.youtubeapi.app.nsigsolver.impl.WebChallengeProvider
+import com.liskovsoft.youtubeapi.app.nsigsolver.impl.V8ChallengeProvider
 import com.liskovsoft.youtubeapi.app.nsigsolver.provider.JsChallengeProvider
 import com.liskovsoft.youtubeapi.service.internal.MediaServiceData
 
 private const val TCL_URL = "/tv-player-es6-tcl.vflset/tv-player-es6-tcl.js"
+private const val CACHE_SECTION_NAME = "tcl-challenge-solver"
 
 /**
  * [playerUrl] is the TCL-flavored player (from tv_config).
  * Its n-function has a different call shape than the regular
- * web/TV player, so n-param extraction is routed to [TclChallengeProvider] instead of the
- * generic (yt-dlp ejs) [WebChallengeProvider]. The TCL player isn't required decipher/sig
+ * web/TV player. The TCL player isn't required decipher/sig
  * function, so signature extraction is never supported by it.
  */
 internal class TclPlayerDataExtractor(playerUrl: String): BasePlayerDataExtractor(playerUrl) {
@@ -33,7 +32,7 @@ internal class TclPlayerDataExtractor(playerUrl: String): BasePlayerDataExtracto
     }
 
     override val challengeProvider: JsChallengeProvider
-        get() = TclChallengeProvider
+        get() = V8ChallengeProvider.also { it.cacheSection = CACHE_SECTION_NAME }
 
     override var playerExtractorCache: PlayerExtractorCache?
         get() = data.tclPlayerExtractorCache

@@ -379,7 +379,7 @@ public class YouTubeMediaItemFormatInfo implements MediaItemFormatInfo {
 
     @Override
     public boolean isUnplayable() {
-        return mIsUnplayable || isLiveBroken();
+        return mIsUnplayable;
     }
 
     private boolean isLiveBroken() {

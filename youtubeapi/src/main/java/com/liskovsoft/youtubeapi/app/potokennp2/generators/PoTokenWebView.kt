@@ -115,7 +115,7 @@ internal class PoTokenWebView private constructor(
     private fun loadHtmlAndObtainBotguard(context: Context) {
         Log.d(TAG, "loadHtmlAndObtainBotguard() called")
 
-        val html = context.assets.open("${potLibPrefix}po_token.html").bufferedReader()
+        val html = context.assets.open("${potLibPrefix}po_token2.html").bufferedReader()
             .use { it.readText() }
 
         webView.loadDataWithBaseURL(
@@ -205,8 +205,17 @@ internal class PoTokenWebView private constructor(
 
         runOnMainThread {
             webView.evaluateJavascriptLegacy(
-                """this.integrityToken = $integrityToken
-                   ${JS_INTERFACE}.onJsInitializationDone($expirationTimeInSeconds)""",
+                """try {
+                        getMinter = webPoSignalOutput[0]
+                        mintCallback = getMinter($integrityToken)
+                        if (typeof mintCallback === 'undefined')
+                            $JS_INTERFACE.onJsInitializationError("mintCallback is not defined")
+                        $JS_INTERFACE.onJsInitializationDone($expirationTimeInSeconds)
+                        webPoSignalOutput = null
+                        getMinter = null
+                    } catch (error) {
+                        $JS_INTERFACE.onJsInitializationError(error + "\n" + error.stack)
+                    }""",
                 null
             )
         }
@@ -240,17 +249,17 @@ internal class PoTokenWebView private constructor(
         runOnMainThread {
             webView.evaluateJavascriptLegacy(
                 """try {
-                        identifier = "$identifier"
-                        u8Identifier = $u8Identifier
-                        poTokenU8 = obtainPoToken(webPoSignalOutput, integrityToken, u8Identifier)
+                        poTokenU8 = obtainPoToken($u8Identifier)
                         poTokenU8String = ""
                         for (i = 0; i < poTokenU8.length; i++) {
                             if (i != 0) poTokenU8String += ","
                             poTokenU8String += poTokenU8[i]
                         }
-                        $JS_INTERFACE.onObtainPoTokenResult(identifier, poTokenU8String)
+                        $JS_INTERFACE.onObtainPoTokenResult("$identifier", poTokenU8String)
+                        poTokenU8 = null
+                        poTokenU8String = null
                     } catch (error) {
-                        $JS_INTERFACE.onObtainPoTokenError(identifier, error + "\n" + error.stack)
+                        $JS_INTERFACE.onObtainPoTokenError("$identifier", error + "\n" + error.stack)
                     }""",
                 null
             )
@@ -423,8 +432,10 @@ internal class PoTokenWebView private constructor(
         // Public API key used by BotGuard, which has been got by looking at BotGuard requests
         private const val GOOGLE_API_KEY = "AIzaSyDyT5W0Jh49F30Pqqtyfdf7pDLFKLJoAnw" // NOSONAR
         private const val REQUEST_KEY = "O43z0dpjhgX20SCx4KAo"
-        private const val USER_AGENT = "Mozilla/5.0 (Windows NT 10.0; Win64; x64) " +
-            "AppleWebKit/537.36 (KHTML, like Gecko) Chrome/131.0.0.0 Safari/537.3"
+        // PoToken's length depends on UA
+        private const val USER_AGENT = "Mozilla/5.0 (Macintosh; Intel Mac OS X 10_15_7) AppleWebKit/537.36(KHTML, like Gecko)"
+        //private const val USER_AGENT = "Mozilla/5.0 (Windows NT 10.0; Win64; x64) " +
+        //    "AppleWebKit/537.36 (KHTML, like Gecko) Chrome/131.0.0.0 Safari/537.3"
         private const val JS_INTERFACE = "PoTokenWebView"
 
         override fun newPoTokenGenerator(context: Context): PoTokenGenerator {

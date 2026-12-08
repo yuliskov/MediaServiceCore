@@ -22,7 +22,7 @@ class WebPoTokenProviderTest {
 
     @Test
     fun testWebPoTokenIsNotEmpty() {
-        assertWebPoTokenIsNotEmpty()
+        assertWebPoTokenLength(116) // SABR pot length
     }
 
     @Test
@@ -83,12 +83,6 @@ class WebPoTokenProviderTest {
 
         Assert.assertNotNull("PoToken not empty", webClientPoToken)
         Assert.assertEquals("PoToken length is $length", length, webClientPoToken?.playerRequestPoToken?.length)
-    }
-
-    private fun assertWebPoTokenIsNotEmpty() {
-        val webClientPoToken = WebPoTokenProvider.getPoToken(VIDEO_ID)
-
-        Assert.assertNotNull("PoToken not empty", webClientPoToken)
     }
 
     private fun assertWebPoTokenOnEmptyVideoId() {

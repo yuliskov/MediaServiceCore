@@ -41,16 +41,37 @@ public class LoungeService {
     private final InfoManager mInfoManager;
     private final CommandManager mCommandManager;
     private final JsonPathTypeAdapter<CommandList> mLineSkipAdapter;
-    private String mScreenName;
-    private String mLoungeToken;
-    private String mDeviceId;
-    private long mTokenInitTimeMs;
-    private String mScreenId;
-    private String mSessionId;
-    private String mGSessionId;
-    private String mCtt;
-    private String mPlaylistIndex;
-    private String mPlaylistId;
+    private final Object mCallbackLock = new Object();
+    private final LoungeSession mYoutubeSession = new LoungeSession(RemoteControlService.THEME_YOUTUBE);
+    private final LoungeSession mMusicSession = new LoungeSession(RemoteControlService.THEME_MUSIC);
+    private volatile LoungeSession mActiveSession = mYoutubeSession;
+    private volatile String mScreenName;
+
+    private static class LoungeSession {
+        final String mTheme;
+        volatile String mLoungeToken;
+        String mDeviceId;
+        long mTokenInitTimeMs;
+        String mScreenId;
+        String mSessionId;
+        String mGSessionId;
+        String mCtt;
+        String mPlaylistIndex;
+        String mPlaylistId;
+        boolean mHasRemote;
+
+        LoungeSession(String theme) {
+            mTheme = theme;
+        }
+
+        boolean isMusic() {
+            return RemoteControlService.THEME_MUSIC.equals(mTheme);
+        }
+
+        boolean isTokenOutdated() {
+            return System.currentTimeMillis() - mTokenInitTimeMs > TOKEN_ACTIVE_TIME_MS;
+        }
+    }
 
     private LoungeService() {
         mBindManager = RetrofitHelper.create(BindManager.class);
@@ -68,27 +89,32 @@ public class LoungeService {
     }
 
     public String getPairingCode() {
-        initConstants();
-
-        return getPairingCodeInt();
+        return getPairingCode(RemoteControlService.THEME_YOUTUBE);
     }
 
-    private String getPairingCodeInt() {
-        if (mLoungeToken == null || mScreenId == null) {
+    public String getPairingCode(String theme) {
+        LoungeSession session = getSession(theme);
+        initConstants(session);
+
+        return getPairingCodeInt(session);
+    }
+
+    private String getPairingCodeInt(LoungeSession session) {
+        if (session.mLoungeToken == null || session.mScreenId == null) {
             return null;
         }
 
         Call<PairingCodeV2> pairingCodeWrapper = mBindManager.getPairingCodeV2(
-                mLoungeToken,
-                mScreenId,
+                session.mLoungeToken,
+                session.mScreenId,
                 mScreenName,
                 BindParams.ACCESS_TYPE,
                 BindParams.APP,
-                mDeviceId,
+                session.mDeviceId,
                 BindParams.QR);
         PairingCodeV2 pairingCode = RetrofitHelper.get(pairingCodeWrapper);
 
-        mLoungeToken = null; // apply changes (restart the service)
+        session.mLoungeToken = null; // apply changes (restart the service)
 
         // Pairing code XXX-XXX-XXX-XXX
         return pairingCode != null ? pairingCode.getPairingCode() : null;
@@ -101,13 +127,18 @@ public class LoungeService {
      * @return true if the code was accepted
      */
     public boolean registerPairingCode(String pairingCode) {
+        return registerPairingCode(pairingCode, RemoteControlService.THEME_YOUTUBE);
+    }
+
+    public boolean registerPairingCode(String pairingCode, String theme) {
         if (pairingCode == null || pairingCode.isEmpty()) {
             return false;
         }
 
-        initConstants();
+        LoungeSession session = getSession(theme);
+        initConstants(session);
 
-        if (mScreenId == null) {
+        if (session.mScreenId == null) {
             Log.e(TAG, "Can't register pairing code: no screen id");
             return false;
         }
@@ -116,13 +147,16 @@ public class LoungeService {
                 BindParams.ACCESS_TYPE,
                 BindParams.APP,
                 pairingCode,
-                mScreenId,
+                session.mScreenId,
                 mScreenName,
-                mDeviceId);
+                session.mDeviceId);
         retrofit2.Response<Void> response = RetrofitHelper.getResponse(wrapper);
 
         boolean success = response != null && response.isSuccessful();
-        Log.d(TAG, "Register pairing code: %s", success ? "success" : "failure");
+        if (success) {
+            switchActiveSession(session);
+        }
+        Log.d(TAG, "Register pairing code (%s): %s", session.mTheme, success ? "success" : "failure");
         return success;
     }
 
@@ -130,22 +164,34 @@ public class LoungeService {
      * Process couldn't be stopped, only interrupted.
      */
     public void startListening(OnCommand callback) {
+        Thread musicThread = new Thread(() -> listenLoop(mMusicSession, callback), "LoungeMusic");
+        musicThread.setDaemon(true);
+        musicThread.start();
+
+        try {
+            listenLoop(mYoutubeSession, callback);
+        } finally {
+            musicThread.interrupt();
+        }
+    }
+
+    private void listenLoop(LoungeSession session, OnCommand callback) {
         // It's common to stream to be interrupted multiple times
         while (true) {
             try {
-                initConstants();
-                startListeningInt(callback);
+                initConstants(session);
+                startListeningInt(session, callback);
                 Thread.sleep(3_000); // fix too frequent request
             } catch (SocketTimeoutException e) {
-                Log.e(TAG, "Connection hanged. Reconnecting...");
+                Log.e(TAG, "Connection hanged (%s). Reconnecting...", session.mTheme);
             } catch (InterruptedIOException e) {
-                Log.e(TAG, "Oops. Stopping. Listening thread interrupted.");
+                Log.e(TAG, "Oops. Stopping (%s). Listening thread interrupted.", session.mTheme);
                 break;
             } catch (InterruptedException e) {
-                Log.e(TAG, "Oops. Stopping. Listening thread interrupted.");
+                Log.e(TAG, "Oops. Stopping (%s). Listening thread interrupted.", session.mTheme);
                 break;
             } catch (NullPointerException e) {
-                Log.e(TAG, "Oops. Stopping. Got NPE.");
+                Log.e(TAG, "Oops. Stopping (%s). Got NPE.", session.mTheme);
                 e.printStackTrace();
                 break;
             } catch (Exception e) {
@@ -155,52 +201,57 @@ public class LoungeService {
         }
     }
 
-    private void initConstants() {
-        if (mScreenName == null) {
-            mScreenName = String.format(
-                    "%s (%s)",
-                    Helpers.getUserDeviceName(GlobalPreferences.context()),
-                    AppInfoHelpers.getAppLabel(GlobalPreferences.context())
-            );
-        }
-
-        if (mLoungeToken == null || isTokenOutdated()) {
-            TokenInfo screen = getTokenInfo();
-
-            if (screen != null) {
-                mLoungeToken = screen.getLoungeToken();
-                mScreenId = screen.getScreenId();
-                mTokenInitTimeMs = System.currentTimeMillis();
+    private void initConstants(LoungeSession session) {
+        synchronized (session) {
+            if (mScreenName == null) {
+                mScreenName = String.format(
+                        "%s (%s)",
+                        Helpers.getUserDeviceName(GlobalPreferences.context()),
+                        AppInfoHelpers.getAppLabel(GlobalPreferences.context())
+                );
             }
-        }
 
-        if (mDeviceId == null) {
-            mDeviceId = MediaServiceData.instance().getDeviceId();
+            if (session.mLoungeToken == null || session.isTokenOutdated()) {
+                TokenInfo screen = getTokenInfo(session);
+
+                if (screen != null) {
+                    session.mLoungeToken = screen.getLoungeToken();
+                    session.mScreenId = screen.getScreenId();
+                    session.mTokenInitTimeMs = System.currentTimeMillis();
+                }
+            }
+
+            if (session.mDeviceId == null) {
+                session.mDeviceId = session.isMusic()
+                        ? MediaServiceData.instance().getMusicDeviceId()
+                        : MediaServiceData.instance().getDeviceId();
+            }
         }
     }
 
-    private void startListeningInt(OnCommand callback) throws IOException {
-        Log.d(TAG, "Opening session...");
+    private void startListeningInt(LoungeSession session, OnCommand callback) throws IOException {
+        Log.d(TAG, "Opening session (%s)...", session.mTheme);
 
-        CommandList sessionInfos = getSessionBind();
+        CommandList sessionInfos = getSessionBind(session);
 
         if (sessionInfos == null) {
-            Log.e(TAG, "Can't open a session because it's empty. Expired lounge token or too frequent request?");
-            mLoungeToken = null;
+            Log.e(TAG, "Can't open a session (%s) because it's empty. Expired lounge token or too frequent request?", session.mTheme);
+            session.mLoungeToken = null;
             return;
         }
 
-        mSessionId = sessionInfos.getParam(CommandItem.TYPE_SESSION_ID);
-        mGSessionId = sessionInfos.getParam(CommandItem.TYPE_G_SESSION_ID);
+        session.mSessionId = sessionInfos.getParam(CommandItem.TYPE_SESSION_ID);
+        session.mGSessionId = sessionInfos.getParam(CommandItem.TYPE_G_SESSION_ID);
 
-        Log.d(TAG, "SID: %s, gsessionid: %s", mSessionId, mGSessionId);
+        Log.d(TAG, "SID (%s): %s, gsessionid: %s", session.mTheme, session.mSessionId, session.mGSessionId);
 
         String url = BindParams.createBindRpcUrl(
+                session.mTheme,
                 mScreenName,
-                mDeviceId,
-                mLoungeToken,
-                mSessionId,
-                mGSessionId);
+                session.mDeviceId,
+                session.mLoungeToken,
+                session.mSessionId,
+                session.mGSessionId);
         Request request = new Builder().url(url).build();
         OkHttpClient.Builder builder = new OkHttpClient.Builder();
 
@@ -209,7 +260,7 @@ public class LoungeService {
 
         OkHttpClient client = builder.build();
 
-        Log.d(TAG, "Starting read session...");
+        Log.d(TAG, "Starting read session (%s)...", session.mTheme);
 
         Response response = client.newCall(request).execute();
 
@@ -219,10 +270,10 @@ public class LoungeService {
         String line = "";
 
         // Skip initial commands: TYPE_SESSION_ID, TYPE_G_SESSION_ID, TYPE_LOUNGE_STATUS, TYPE_GET_NOW_PLAYING
-        //processCommands(sessionInfos, callback);
+        //processCommands(session, sessionInfos, callback);
 
         while((line = reader.readLine()) != null) {
-            if (mLoungeToken == null) {
+            if (session.mLoungeToken == null) {
                 // restart service
                 break;
             }
@@ -232,26 +283,74 @@ public class LoungeService {
             boolean isLastLine = line.equals("]") && !result.endsWith("\"noop\"]\n]\n");
 
             if (isLastLine) {
-                Log.d(TAG, "New command: \n" + result);
+                Log.d(TAG, "New command (%s): \n%s", session.mTheme, result);
 
                 CommandList infos = toCommandInfos(result);
 
-                processCommands(infos, callback);
+                processCommands(session, infos, callback);
 
                 result = "";
             }
         }
 
-        Log.d(TAG, "Closing session...");
+        Log.d(TAG, "Closing session (%s)...", session.mTheme);
 
         response.body().close();
     }
 
-    private void processCommands(CommandList commandList, OnCommand callback) {
-        for (CommandItem commandItem : commandList.getCommands()) {
-            updateData(commandItem);
-            callback.onCommand(commandItem);
+    private void processCommands(LoungeSession session, CommandList commandList, OnCommand callback) {
+        if (commandList == null || commandList.getCommands() == null) {
+            return;
         }
+
+        for (CommandItem commandItem : commandList.getCommands()) {
+            updateData(session, commandItem);
+
+            String type = commandItem.getType();
+            if (CommandItem.TYPE_REMOTE_DISCONNECTED.equals(type)) {
+                session.mHasRemote = false;
+                if (session != mActiveSession) {
+                    continue;
+                }
+            } else if (isSessionActivationCommand(type)) {
+                session.mHasRemote = true;
+                switchActiveSession(session);
+            }
+
+            synchronized (mCallbackLock) {
+                callback.onCommand(commandItem);
+            }
+        }
+    }
+
+    private void switchActiveSession(LoungeSession newSession) {
+        LoungeSession sessionToDisconnect = null;
+        synchronized (this) {
+            if (mActiveSession != newSession) {
+                LoungeSession oldSession = mActiveSession;
+                mActiveSession = newSession;
+                if (oldSession.mHasRemote) {
+                    oldSession.mHasRemote = false;
+                    sessionToDisconnect = oldSession;
+                }
+            }
+        }
+
+        if (sessionToDisconnect != null) {
+            Log.d(TAG, "Disconnecting previous session (%s)...", sessionToDisconnect.mTheme);
+            postCommand(sessionToDisconnect, CommandParams.getLoungeScreenDisconnected());
+        }
+    }
+
+    private boolean isSessionActivationCommand(String type) {
+        return !Helpers.equalsAny(
+                type,
+                null,
+                CommandItem.TYPE_NOOP,
+                CommandItem.TYPE_LOUNGE_STATUS,
+                CommandItem.TYPE_REMOTE_DISCONNECTED,
+                CommandItem.TYPE_SESSION_ID,
+                CommandItem.TYPE_G_SESSION_ID);
     }
 
     public void postStartPlaying(String videoId, long positionMs, long durationMs, int state) {
@@ -266,7 +365,10 @@ public class LoungeService {
             positionMs = durationMs;
         }
 
-        postCommand(CommandParams.getNowPlaying(videoId, positionMs, durationMs, toLoungeState(state), mCtt, mPlaylistId, mPlaylistIndex));
+        LoungeSession session = mActiveSession;
+        postCommand(session, CommandParams.getNowPlaying(
+                videoId, positionMs, durationMs, toLoungeState(state),
+                session.mCtt, session.mPlaylistId, session.mPlaylistIndex));
     }
 
     public void postStateChange(long positionMs, long durationMs, int state) {
@@ -324,38 +426,48 @@ public class LoungeService {
     public void resetData() {
         MediaServiceData.instance().setScreenId(null);
         MediaServiceData.instance().setDeviceId(null);
-        mLoungeToken = null;
+        MediaServiceData.instance().setMusicScreenId(null);
+        MediaServiceData.instance().setMusicDeviceId(null);
+        mYoutubeSession.mLoungeToken = null;
+        mMusicSession.mLoungeToken = null;
     }
 
     private void postOnPrevNextChange() {
-        if (!ServiceHelper.checkNonNull(mSessionId, mGSessionId)) {
+        LoungeSession session = mActiveSession;
+        if (!ServiceHelper.checkNonNull(session.mSessionId, session.mGSessionId)) {
             return;
         }
 
         Log.d(TAG, "Post onPrevNextChange...");
 
-        postCommand(CommandParams.getOnPrevNextChange());
+        postCommand(session, CommandParams.getOnPrevNextChange());
     }
 
-    private void updateData(CommandItem info) {
+    private void updateData(LoungeSession session, CommandItem info) {
         if (info != null && info.getPlaylistParams() != null) {
             PlaylistParams playlistData = info.getPlaylistParams();
-            mCtt = playlistData.getCtt() != null ? playlistData.getCtt() : mCtt;
-            mPlaylistIndex = playlistData.getPlaylistIndex() != null ? playlistData.getPlaylistIndex() : mPlaylistIndex;
-            mPlaylistId = playlistData.getPlaylistId() != null ? playlistData.getPlaylistId() : mPlaylistId;
+            session.mCtt = playlistData.getCtt() != null ? playlistData.getCtt() : session.mCtt;
+            session.mPlaylistIndex = playlistData.getPlaylistIndex() != null ? playlistData.getPlaylistIndex() : session.mPlaylistIndex;
+            session.mPlaylistId = playlistData.getPlaylistId() != null ? playlistData.getPlaylistId() : session.mPlaylistId;
         }
     }
 
-    private TokenInfo getTokenInfo() {
+    private TokenInfo getTokenInfo(LoungeSession session) {
         TokenInfo tokenInfo = null;
-        String screenId = MediaServiceData.instance().getScreenId();
+        String screenId = session.isMusic()
+                ? MediaServiceData.instance().getMusicScreenId()
+                : MediaServiceData.instance().getScreenId();
 
         if (screenId == null) {
             Call<ScreenId> screenIdWrapper = mBindManager.createScreenId();
             ScreenId screenIdContainer = RetrofitHelper.get(screenIdWrapper);
             if (screenIdContainer != null) {
                 screenId = screenIdContainer.getScreenId();
-                MediaServiceData.instance().setScreenId(screenId);
+                if (session.isMusic()) {
+                    MediaServiceData.instance().setMusicScreenId(screenId);
+                } else {
+                    MediaServiceData.instance().setScreenId(screenId);
+                }
             }
         }
 
@@ -371,8 +483,9 @@ public class LoungeService {
         return tokenInfo;
     }
 
-    private CommandList getSessionBind() {
-        Call<CommandList> bindDataWrapper = mCommandManager.getSessionData(mScreenName, mDeviceId, mLoungeToken, 0);
+    private CommandList getSessionBind(LoungeSession session) {
+        Call<CommandList> bindDataWrapper = mCommandManager.getSessionData(
+                session.mTheme, mScreenName, session.mDeviceId, session.mLoungeToken, 0);
 
         return RetrofitHelper.get(bindDataWrapper);
     }
@@ -383,8 +496,13 @@ public class LoungeService {
 
     @SafeVarargs
     private final void postCommand(Map<String, String>... commands) {
-        if (!ServiceHelper.checkNonNull(mSessionId, mGSessionId)) {
-            Log.e(TAG, "Can't send command. Error: mSessionId, mGSessionId is null");
+        postCommand(mActiveSession, commands);
+    }
+
+    @SafeVarargs
+    private final void postCommand(LoungeSession session, Map<String, String>... commands) {
+        if (!ServiceHelper.checkNonNull(session.mSessionId, session.mGSessionId)) {
+            Log.e(TAG, "Can't send command (%s). Error: mSessionId, mGSessionId is null", session.mTheme);
             return;
         }
 
@@ -395,12 +513,13 @@ public class LoungeService {
         }
 
         Call<Void> wrapper = mCommandManager.postCommand(
-                mScreenName, mDeviceId, mLoungeToken, mSessionId, mGSessionId, packaged);
+                session.mTheme, mScreenName, session.mDeviceId, session.mLoungeToken,
+                session.mSessionId, session.mGSessionId, packaged);
         RetrofitHelper.get(wrapper);
     }
 
-    private boolean isTokenOutdated() {
-        return System.currentTimeMillis() - mTokenInitTimeMs > TOKEN_ACTIVE_TIME_MS;
+    private LoungeSession getSession(String theme) {
+        return RemoteControlService.THEME_MUSIC.equals(theme) ? mMusicSession : mYoutubeSession;
     }
 
     public interface OnCommand {

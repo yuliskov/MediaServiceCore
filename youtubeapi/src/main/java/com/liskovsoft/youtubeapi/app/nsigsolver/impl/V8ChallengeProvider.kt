@@ -21,14 +21,12 @@ import com.liskovsoft.youtubeapi.app.nsigsolver.runtime.SolverOutput
 import java.util.concurrent.atomic.AtomicBoolean
 
 /**
- * The web player's n/sig solver (yt-dlp ejs).
- *
- * The runtime is kept between the solves with the solver's libraries and the player's preprocessed source loaded: creating V8 and
- * evaluating the libraries (and preprocessing the player) for each solve costs seconds on low-end TV SoCs.
- *
- * - The runtime holds one player. It's let go when the player's url changes, when a solve fails (made again by the next one), and
- *   when no solve ran for RELEASE_IDLE_MS (see releaseLater): MBs of native heap aren't kept on a low-RAM box.
- * - The runtime is locked to a thread for each use only (see withLock), under v8Lock: solves may come from any thread.
+ * The web player's n/sig solver (yt-dlp ejs). The runtime is kept between the solves, with the solver's libraries and the player's
+ * preprocessed one loaded, as TclChallengeProvider does: made and let go for each solve, with them loaded again each time, a decipher
+ * took 1.9-2.1 s on a Mi Box, about 35 times in a few minutes, against 67-175 ms for TV's (97Z1YWD3). Its player is replaced when the
+ * url changes, the runtime of the one before let go, and the runtime unused for a while is let go too (see releaseLater).
+ * The runtime is locked to a thread for each use only (see withLock), under v8Lock: solves come from any thread (a fetch's, the
+ * warm-up's, the subtitles').
  */
 internal object V8ChallengeProvider: JsRuntimeChalBaseJCP() {
     private val tag = V8ChallengeProvider::class.simpleName
@@ -36,7 +34,7 @@ internal object V8ChallengeProvider: JsRuntimeChalBaseJCP() {
     @Volatile
     private var v8Runtime: V8? = null
     /**
-     * Url of the player whose solvers the runtime has, null when it has none. Under v8Lock.
+     * Of the player whose solvers the runtime has, null when it has none. Under v8Lock.
      */
     private var loadedPlayerUrl: String? = null
     private val v8Lock = Any()
@@ -55,7 +53,8 @@ internal object V8ChallengeProvider: JsRuntimeChalBaseJCP() {
     private const val SOURCE_GLOBAL = "webPlayerSource"
     private const val PREPROCESSED_GLOBAL = "webPreprocessedPlayer"
     /**
-     * The player's solvers are made from the loaded one for each solve and its requests answered as jsc answers them
+     * The player's solvers are made from the loaded one for each solve, as each solve's own runtime made them (see jsc, main), and its
+     * requests answered as jsc answers them
      */
     private const val SOLVE_FUNCTION_SCRIPT = """
         var webSolveLoaded = function (requests) {
@@ -128,13 +127,15 @@ internal object V8ChallengeProvider: JsRuntimeChalBaseJCP() {
      * Another player's runtime is let go first, all it holds with it. Throws when it can't be.
      */
     private fun loadPlayer(playerUrl: String) {
-        if (v8Runtime != null && loadedPlayerUrl == playerUrl)
+        if (v8Runtime != null && loadedPlayerUrl == playerUrl) {
             return
+        }
 
         disposeRuntime()
         initRuntime()
 
-        val cached = ie.cache.load(cacheSection, getCacheKey(playerUrl))?.code
+        // Only one this core script preprocessed: another's solvers were extracted without its fixes (see coreScriptId)
+        val cached = ie.cache.load(cacheSection, getCacheKey(playerUrl))?.takeIf { it.version == coreScriptId }?.code
 
         if (cached != null) {
             if (loadSolvers(cached)) {
@@ -148,10 +149,11 @@ internal object V8ChallengeProvider: JsRuntimeChalBaseJCP() {
 
         val preprocessed = preprocess(getPlayer(playerUrl))
 
-        if (!loadSolvers(preprocessed))
+        if (!loadSolvers(preprocessed)) {
             throw JsChallengeProviderError("Cannot load the preprocessed player: $playerUrl")
+        }
 
-        ie.cache.store(cacheSection, getCacheKey(playerUrl), CachedData(preprocessed))
+        ie.cache.store(cacheSection, getCacheKey(playerUrl), CachedData(preprocessed, coreScriptId))
         loadedPlayerUrl = playerUrl
     }
 
@@ -174,7 +176,7 @@ internal object V8ChallengeProvider: JsRuntimeChalBaseJCP() {
     }
 
     /**
-     * The player's solvers factory compiled once, run by each solve (see SOLVE_FUNCTION_SCRIPT)
+     * Compiled once, run by each solve (see solveFunctionScript)
      */
     private fun loadSolvers(preprocessed: String): Boolean {
         try {
@@ -200,8 +202,8 @@ internal object V8ChallengeProvider: JsRuntimeChalBaseJCP() {
     }
 
     /**
-     * The script, with a text of a few MB (a player's source, or its preprocessed one) in the runtime's global, let go after.
-     * Put in the script as a JSON literal, it would be copied twice on the Java heap and parsed by V8 as a literal.
+     * The script, with a text of a few MB (a player's source, or its preprocessed one) in the runtime's global, let go after. Put in
+     * the script as a JSON literal, it was copied twice on the Java heap (escaped, then into the script) and parsed by V8 as a literal.
      */
     private fun runV8With(global: String, value: String, stdin: String): String {
         val runtime = v8Runtime ?: throw JsChallengeProviderError("V8 runtime not initialized yet")
@@ -255,7 +257,8 @@ internal object V8ChallengeProvider: JsRuntimeChalBaseJCP() {
 
     /**
      * The runtime no solve used for RELEASE_IDLE_MS is let go: what it holds (the solver's libraries and a web player, MBs of native
-     * heap) isn't kept on a low-RAM box. One check at a time, on a thread of its own.
+     * heap) isn't kept on a low-RAM box that plays by the TV clients, which may have used it for a player check (see
+     * WebPlayerDataExtractor#checkSigData) and no more. One check at a time, on a thread of its own.
      */
     private fun releaseLater() {
         if (!isReleaseScheduled.compareAndSet(false, true)) {

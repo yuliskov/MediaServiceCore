@@ -159,6 +159,14 @@ internal abstract class JsRuntimeChalBaseJCP: JsChallengeProvider() {
         getScript(ScriptType.CORE)
     }
 
+    /**
+     * Of the core script, which extracts a player's solvers as it preprocesses it: a player another one preprocessed (e.g. cached
+     * before the app was updated) is preprocessed again, with this one's fixes. Its String#hashCode: the same in every run.
+     */
+    protected val coreScriptId: String by lazy {
+        coreScript.code.hashCode().toString()
+    }
+
     private fun getScript(scriptType: ScriptType): Script {
         for ((_, fromSource) in iterScriptSources()) {
             val script = fromSource(scriptType)

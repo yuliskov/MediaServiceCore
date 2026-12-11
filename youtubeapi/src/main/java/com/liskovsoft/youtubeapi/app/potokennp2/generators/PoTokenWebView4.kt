@@ -17,6 +17,7 @@ import com.liskovsoft.youtubeapi.app.potokennp2.core.PoTokenException
 import com.liskovsoft.youtubeapi.app.potokennp2.core.PoTokenGenerator
 import com.liskovsoft.youtubeapi.app.potokennp2.core.RendererGoneException
 import com.liskovsoft.youtubeapi.app.potokennp2.core.buildExceptionForJsError
+import com.liskovsoft.youtubeapi.app.potokennp2.misc.BotGuardIdentity
 import com.liskovsoft.youtubeapi.app.potokennp2.misc.destroyBotGuard
 import com.liskovsoft.youtubeapi.app.potokennp2.misc.evaluateJavascriptLegacy
 import com.liskovsoft.youtubeapi.app.potokennp2.misc.hasThermalServiceBug
@@ -67,7 +68,12 @@ internal class PoTokenWebView4 private constructor(
         // MOD: fix AbstractMethodError (Android 8/9)
         setSafeBrowsingEnabled(webViewSettings, false)
 
+        val ownUserAgent: String? = webViewSettings.userAgentString
         webViewSettings.userAgentString = USER_AGENT
+        BotGuardIdentity.applyClientHints(webViewSettings)
+        // The identity's engine (Chrome version, from the WebView package) is checked against the WebView's own
+        Log.d(TAG, "User agent: %s (the WebView's own: %s, the same engine: %s)", USER_AGENT, ownUserAgent,
+            ownUserAgent?.let { BotGuardIdentity.userAgentOf(it) == USER_AGENT })
         webViewSettings.blockNetworkLoads = true // the WebView does not need internet access
 
         // so that we can run async functions and get back the result
@@ -189,7 +195,9 @@ internal class PoTokenWebView4 private constructor(
      */
     private fun getChallengeFromHomepage(): Pair<String, String?>? {
         val pageHtml = makeBotguardServiceRequest(
-            "https://www.youtube.com",
+            // The desktop page, with the WEB client's challenge, for the WebView's mobile user agent: the plain URL sends that to
+            // m.youtube.com, whose challenge (MWEB's) BotGuard gave no minter for (webPoSignalOutput empty, 4 of 4 on a Shield)
+            "https://www.youtube.com/?app=desktop",
             null,
             mapOf(
                 "accept" to "*/*",
@@ -537,9 +545,11 @@ internal class PoTokenWebView4 private constructor(
         // Public API key used by BotGuard, which has been got by looking at BotGuard requests
         private const val GOOGLE_API_KEY = "AIzaSyDyT5W0Jh49F30Pqqtyfdf7pDLFKLJoAnw" // NOSONAR
         private const val REQUEST_KEY = "O43z0dpjhgX20SCx4KAo"
-        private const val USER_AGENT = "Mozilla/5.0 (Macintosh; Intel Mac OS X 10_15_7) AppleWebKit/537.36(KHTML, like Gecko)"
-        //private const val USER_AGENT = "Mozilla/5.0 (Windows NT 10.0; Win64; x64) " +
-        //    "AppleWebKit/537.36 (KHTML, like Gecko) Chrome/131.0.0.0 Safari/537.3"
+        /**
+         * The WebView as it is, named as a Shield (see BotGuardIdentity): the WebView, the homepage and GenerateIT requests say the same
+         */
+        private val USER_AGENT: String
+            get() = BotGuardIdentity.userAgent
         private const val JS_INTERFACE = "PoTokenWebView"
         private const val BASE_URL = "https://jnn-pa.googleapis.com"
 

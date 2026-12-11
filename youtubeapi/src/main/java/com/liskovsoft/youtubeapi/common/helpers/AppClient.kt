@@ -2,6 +2,7 @@ package com.liskovsoft.youtubeapi.common.helpers
 
 import com.liskovsoft.mediaserviceinterfaces.data.MediaItemFormatInfo
 import com.liskovsoft.sharedutils.helpers.Helpers
+import com.liskovsoft.youtubeapi.app.potokennp2.misc.BotGuardIdentity
 import com.liskovsoft.youtubeapi.innertube.utils.CLIENTS
 import com.liskovsoft.youtubeapi.innertube.utils.CLIENT_NAME_IDS
 
@@ -46,8 +47,9 @@ internal enum class AppClient(
     TV_SAMSUNG(CLIENTS.TV_SAMSUNG.NAME, CLIENTS.TV_SAMSUNG.VERSION, CLIENT_NAME_IDS[CLIENTS.TV_SAMSUNG.NAME],
         userAgent = CLIENTS.TV_SAMSUNG.USER_AGENT, referer = CLIENTS.TV_SAMSUNG.REFERER, postDataBrowse = POST_DATA_BROWSE_TV),
     // 8AEB2AMB - web client premium formats?
+    // The web poToken's BotGuard run's identity (see BotGuardIdentity): its requests say what the token was made as
     WEB(CLIENTS.WEB.NAME, CLIENTS.WEB.VERSION, CLIENT_NAME_IDS[CLIENTS.WEB.NAME],
-        userAgent = CLIENTS.WEB.USER_AGENT, referer = CLIENTS.WEB.REFERER),
+        userAgent = BotGuardIdentity.userAgent, referer = CLIENTS.WEB.REFERER),
     // Use WEB_EMBEDDED_PLAYER instead of WEB. Some videos have 403 error on WEB.
     WEB_EMBED(CLIENTS.WEB_EMBEDDED.NAME, CLIENTS.WEB_EMBEDDED.VERSION, CLIENT_NAME_IDS[CLIENTS.WEB_EMBEDDED.NAME],
         userAgent = CLIENTS.WEB_EMBEDDED.USER_AGENT, referer = CLIENTS.WEB_EMBEDDED.REFERER),
@@ -84,8 +86,9 @@ internal enum class AppClient(
 
     override fun getClientName() = clientName
     override fun getClientVersion() = clientVersion
-    override fun getOsName() = "Macintosh" // TODO: change later
-    override fun getOsVersion() = "10_15_7" // TODO: change later
+    // WEB's (and so INITIAL's and GEO's) are its user agent's (see BotGuardIdentity)
+    override fun getOsName() = if (userAgent == BotGuardIdentity.userAgent) "Android" else "Macintosh" // TODO: change later
+    override fun getOsVersion() = if (userAgent == BotGuardIdentity.userAgent) BotGuardIdentity.ANDROID_VERSION else "10_15_7" // TODO: change later
     override fun getUserAgent() = userAgent
 
     fun getRefererUrl(videoId: String?): String? {

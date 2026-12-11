@@ -162,9 +162,10 @@ internal abstract class BasePlayerDataExtractor(override val playerUrl: String):
     }
 
     private fun checkSigData() {
-        if (nFuncCode && sFuncCode) {
-            return
-        }
+        // Don't ignore even passed checks, do warm-up and check at the same time
+        //if (nFuncCode && sFuncCode) {
+        //    return
+        //}
 
         try {
             val nParam = "5cNpZqIJ7ixNqU68Y7S"

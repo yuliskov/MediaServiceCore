@@ -152,6 +152,12 @@ internal object WebPoTokenProvider {
     fun isPotSupported() = webViewSupported && !webViewBadImpl
 
     /**
+     * The system has a WebView. Unlike isPotSupported, not off for a web poToken that failed: the TV one has its own generator, and was
+     * never made again in that run after one of those (see TvPoTokenProvider).
+     */
+    fun isWebViewSupported() = webViewSupported
+
+    /**
      * Why no poToken is made on this device (see isPotSupported), null when one is
      */
     fun getUnsupportedCause(): String? = when {

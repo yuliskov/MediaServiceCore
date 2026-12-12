@@ -10,7 +10,6 @@ public class BindParams {
     public static final String QR = "1";
     private static final String BASE_BIND_URL = "https://www.youtube.com/api/lounge/bc/bind" +
             "?device=LOUNGE_SCREEN" +
-            "&theme=cl" +
             "&capabilities=dsp%2Cmic%2Cdpa" +
             "&mdxVersion=2" +
             "&VER=8" +
@@ -24,13 +23,15 @@ public class BindParams {
     public static final String BIND_DATA_URL = BASE_BIND_URL + "&RID=" + BindParams.RID;
     private static final String BIND_RPC_URL = BASE_BIND_URL + "&RID=rpc&CI=0";
 
-    public static String createBindRpcUrl(String screenName,
+    public static String createBindRpcUrl(String theme,
+                                          String screenName,
                                           String deviceId,
                                           String loungeToken,
                                           String sessionId,
                                           String gSessionId) {
-        return String.format("%s&name=%s&id=%s&loungeIdToken=%s&SID=%s&gsessionid=%s",
+        return String.format("%s&theme=%s&name=%s&id=%s&loungeIdToken=%s&SID=%s&gsessionid=%s",
                 BIND_RPC_URL,
+                theme,
                 screenName,
                 deviceId,
                 loungeToken,

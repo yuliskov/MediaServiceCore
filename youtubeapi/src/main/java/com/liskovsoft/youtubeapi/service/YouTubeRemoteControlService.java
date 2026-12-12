@@ -27,17 +27,32 @@ class YouTubeRemoteControlService implements RemoteControlService {
 
     @Override
     public String getPairingCode() {
-        return getLoungeService().getPairingCode();
+        return getPairingCode(THEME_YOUTUBE);
+    }
+
+    @Override
+    public String getPairingCode(String theme) {
+        return getLoungeService().getPairingCode(theme);
     }
 
     @Override
     public boolean registerPairingCode(String pairingCode) {
-        return getLoungeService().registerPairingCode(pairingCode);
+        return registerPairingCode(pairingCode, THEME_YOUTUBE);
+    }
+
+    @Override
+    public boolean registerPairingCode(String pairingCode, String theme) {
+        return getLoungeService().registerPairingCode(pairingCode, theme);
     }
 
     @Override
     public Observable<String> getPairingCodeObserve() {
-        return RxHelper.fromCallable(this::getPairingCode);
+        return getPairingCodeObserve(THEME_YOUTUBE);
+    }
+
+    @Override
+    public Observable<String> getPairingCodeObserve(String theme) {
+        return RxHelper.fromCallable(() -> getPairingCode(theme));
     }
 
     @Override

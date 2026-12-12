@@ -50,6 +50,8 @@ public class MediaServiceData {
     private static MediaServiceData sInstance;
     private String mScreenId;
     private String mDeviceId;
+    private String mMusicScreenId;
+    private String mMusicDeviceId;
     private String mOldAppVersion;
     private int mClientType;
     private String mVisitorCookie;
@@ -137,6 +139,29 @@ public class MediaServiceData {
 
     public void setDeviceId(String deviceId) {
         mDeviceId = deviceId;
+        persistData();
+    }
+
+    public String getMusicScreenId() {
+        return mMusicScreenId;
+    }
+
+    public void setMusicScreenId(String screenId) {
+        mMusicScreenId = screenId;
+        persistData();
+    }
+
+    public String getMusicDeviceId() {
+        if (mMusicDeviceId == null) {
+            mMusicDeviceId = UUID.randomUUID().toString();
+            persistData();
+        }
+
+        return mMusicDeviceId;
+    }
+
+    public void setMusicDeviceId(String deviceId) {
+        mMusicDeviceId = deviceId;
         persistData();
     }
     
@@ -352,6 +377,8 @@ public class MediaServiceData {
         mIsSabrLiveEnabled = Helpers.parseBoolean(split, 26);
         mKeptAuthHeader = Helpers.parseStr(split, 27);
         mKeptTvPoToken = Helpers.parseStr(split, 28);
+        mMusicScreenId = Helpers.parseStr(split, 29);
+        mMusicDeviceId = Helpers.parseStr(split, 30);
 
         boolean isAppUpdated = mOldAppVersion != null && !Helpers.equals(mOldAppVersion, appVersion);
 
@@ -382,7 +409,8 @@ public class MediaServiceData {
                         null, mEnabledFormats, null, null, mPoToken, mAppInfo,
                         null, mClientData, mHiddenContent, mIsMoreSubtitlesUnlocked,
                         null, mVisitorCookie, null, null, mFailedAppInfo, mIsLegacyUIEnabled,
-                        mIsSabrLiveEnabled, mKeptAuthHeader, mKeptTvPoToken));
+                        mIsSabrLiveEnabled, mKeptAuthHeader, mKeptTvPoToken,
+                        mMusicScreenId, mMusicDeviceId));
     }
 
     private void persistCachedDataInt() {

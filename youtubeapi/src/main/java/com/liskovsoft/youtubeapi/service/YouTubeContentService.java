@@ -21,6 +21,7 @@ import com.liskovsoft.youtubeapi.rss.RssService;
 import com.liskovsoft.youtubeapi.search.v1.SearchServiceWrapper;
 import com.liskovsoft.youtubeapi.search.v2.SearchService2;
 import com.liskovsoft.youtubeapi.search.v2.SearchService2Wrapper;
+import com.liskovsoft.youtubeapi.service.internal.ContinuationSkipper;
 import com.liskovsoft.youtubeapi.service.internal.MediaServiceData;
 import com.liskovsoft.youtubeapi.utils.UtilsService;
 import com.liskovsoft.youtubeapi.browse.v1.BrowseService;
@@ -599,6 +600,31 @@ class YouTubeContentService implements ContentService {
 
     @Override
     public Observable<MediaGroup> continueGroupObserve(MediaGroup mediaGroup) {
+        if (mediaGroup instanceof BaseMediaGroup &&
+                (mediaGroup.getType() == MediaGroup.TYPE_CHANNEL || mediaGroup.getType() == MediaGroup.TYPE_CHANNEL_UPLOADS)) {
+            return RxHelper.create(emitter -> {
+                if (mediaGroup.getNextPageKey() == null) {
+                    emitter.onComplete();
+                    return;
+                }
+
+                checkSigned();
+                MediaGroup page = ContinuationSkipper.load((BaseMediaGroup) mediaGroup,
+                        group -> (BaseMediaGroup) getBrowseService2().continueGroup(group), emitter::isDisposed);
+
+                if (emitter.isDisposed()) {
+                    return;
+                }
+                if (page == null) {
+                    RxHelper.onError(emitter, "Couldn't load the next channel page");
+                    return;
+                }
+
+                emitter.onNext(page);
+                emitter.onComplete();
+            });
+        }
+
         return RxHelper.fromCallable(() -> continueGroup(mediaGroup));
     }
 

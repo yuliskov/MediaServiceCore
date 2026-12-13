@@ -17,6 +17,7 @@ public class CommandParams {
     private static final String COMMAND_ON_VIDEO_QUALITY_CHANGED = "onVideoQualityChanged";
     private static final String COMMAND_ON_SUBTITLES_TRACK_CHANGED = "onSubtitlesTrackChanged";
     private static final String COMMAND_ON_DISCOVERY_DEVICE_ID = "setDiscoveryDeviceId";
+    private static final String COMMAND_LOUNGE_SCREEN_DISCONNECTED = "loungeScreenDisconnected";
 
     public static final int STATE_UNDETECTED = 0;
     public static final int STATE_PLAYING = 1;
@@ -208,6 +209,14 @@ public class CommandParams {
         result.put(FIELD_COMMAND_NAME, COMMAND_ON_DISCOVERY_DEVICE_ID);
         result.put(FIELD_DISCOVERY_DEVICE_ID, discoveryDeviceId);
         result.put(FIELD_LOUNGE_DEVICE_ID, discoveryDeviceId);
+
+        return result;
+    }
+
+    public static Map<String, String> getLoungeScreenDisconnected() {
+        Map<String, String> result = getBaseCommand();
+
+        result.put(FIELD_COMMAND_NAME, COMMAND_LOUNGE_SCREEN_DISCONNECTED);
 
         return result;
     }

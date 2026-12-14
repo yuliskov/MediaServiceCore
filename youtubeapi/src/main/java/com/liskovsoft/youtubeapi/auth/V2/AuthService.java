@@ -87,7 +87,17 @@ public class AuthService {
         for (int i = 0; i < REFRESH_TOKEN_ATTEMPTS; i++) {
             Thread.sleep(REFRESH_TOKEN_ATTEMPT_INTERVAL_MS);
 
-            tokenResult = getAccessToken(deviceCode);
+            try {
+                tokenResult = getAccessToken(deviceCode);
+            } catch (IllegalStateException e) {
+                // RetrofitHelper wraps any IOException. One failed request (e.g. network limited while
+                // the browser is in front) mustn't end the wait: the user may already have approved the code.
+                if (Thread.currentThread().isInterrupted()) {
+                    throw new InterruptedException(); // disposed during the request
+                }
+                Log.e(TAG, "Token poll failed, retrying: " + e.getMessage());
+                continue;
+            }
 
             if (tokenResult != null && tokenResult.getRefreshToken() != null) {
                 break;

@@ -134,8 +134,7 @@ internal object V8ChallengeProvider: JsRuntimeChalBaseJCP() {
         disposeRuntime()
         initRuntime()
 
-        // Only one this core script preprocessed: another's solvers were extracted without its fixes (see coreScriptId)
-        val cached = ie.cache.load(cacheSection, getCacheKey(playerUrl))?.takeIf { it.version == coreScriptId }?.code
+        val cached = ie.cache.load(cacheSection, getCacheKey(playerUrl))?.code
 
         if (cached != null) {
             if (loadSolvers(cached)) {
@@ -153,7 +152,7 @@ internal object V8ChallengeProvider: JsRuntimeChalBaseJCP() {
             throw JsChallengeProviderError("Cannot load the preprocessed player: $playerUrl")
         }
 
-        ie.cache.store(cacheSection, getCacheKey(playerUrl), CachedData(preprocessed, coreScriptId))
+        ie.cache.store(cacheSection, getCacheKey(playerUrl), CachedData(preprocessed))
         loadedPlayerUrl = playerUrl
     }
 
@@ -176,7 +175,7 @@ internal object V8ChallengeProvider: JsRuntimeChalBaseJCP() {
     }
 
     /**
-     * Compiled once, run by each solve (see solveFunctionScript)
+     * Compiled once, run by each solve (see [SOLVE_FUNCTION_SCRIPT])
      */
     private fun loadSolvers(preprocessed: String): Boolean {
         try {

@@ -162,10 +162,15 @@ internal abstract class BasePlayerDataExtractor(override val playerUrl: String):
     }
 
     private fun checkSigData() {
-        // Don't ignore even passed checks, do warm-up and check at the same time
-        //if (nFuncCode && sFuncCode) {
-        //    return
-        //}
+        if (nFuncCode && sFuncCode) {
+            // Warm-up
+            challengeProvider.bulkSolve(
+                listOf(
+                    JsChallengeRequest(JsChallengeType.N, ChallengeInput(fixedPlayerUrl, listOf())),
+                    JsChallengeRequest(JsChallengeType.SIG, ChallengeInput(fixedPlayerUrl, listOf())),
+                )).toList()
+            return
+        }
 
         try {
             val nParam = "5cNpZqIJ7ixNqU68Y7S"

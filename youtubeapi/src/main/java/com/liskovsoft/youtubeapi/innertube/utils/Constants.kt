@@ -1,6 +1,7 @@
 package com.liskovsoft.youtubeapi.innertube.utils
 
 import com.liskovsoft.googlecommon.common.helpers.DefaultHeaders
+import com.liskovsoft.youtubeapi.app.potokennp2.misc.BotGuardIdentity
 
 internal object URLS {
     const val YT_BASE = "https://www.youtube.com"
@@ -69,8 +70,13 @@ internal object CLIENTS {
         API_VERSION = "v1",
         STATIC_VISITOR_ID = "6zpwvWUNAco",
         SUGG_EXP_ID = "ytzpb5_e2,ytpo.bo.lqp.elu=1,ytpo.bo.lqp.ecsc=1,ytpo.bo.lqp.mcsc=3,ytpo.bo.lqp.mec=1,ytpo.bo.lqp.rw=0.8,ytpo.bo.lqp.fw=0.2,ytpo.bo.lqp.szp=1,ytpo.bo.lqp.mz=3,ytpo.bo.lqp.al=en_us,ytpo.bo.lqp.zrm=1,ytpo.bo.lqp.er=1,ytpo.bo.ro.erl=1,ytpo.bo.ro.mlus=3,ytpo.bo.ro.erls=3,ytpo.bo.qfo.mlus=3,ytzprp.ppp.e=1,ytzprp.ppp.st=772,ytzprp.ppp.p=5",
-        USER_AGENT = DefaultHeaders.USER_AGENT_WEB,
-        REFERER = "https://www.youtube.com"
+        //USER_AGENT = DefaultHeaders.USER_AGENT_WEB,
+        // The web poToken's BotGuard run's identity (see BotGuardIdentity): its requests say what the token was made as
+        USER_AGENT = BotGuardIdentity.userAgent,
+        REFERER = "https://www.youtube.com",
+        // WEB's (and so INITIAL's and GEO's) are its user agent's (see BotGuardIdentity)
+        OS_NAME = "Android",
+        OS_VERSION = BotGuardIdentity.ANDROID_VERSION
     )
 
     val WEB_EMBEDDED = CLIENT(
@@ -244,8 +250,8 @@ internal data class CLIENT(
     val DEVICE_MAKE: String? = null,
     val DEVICE_MODEL: String? = null,
     val USER_AGENT: String,
-    val OS_NAME: String? = null,
-    val OS_VERSION: String? = null,
+    val OS_NAME: String = "Macintosh",
+    val OS_VERSION: String = "10_15_7",
     val API_KEY: String? = null,
     val API_VERSION: String = "v1",
     val STATIC_VISITOR_ID: String? = null,

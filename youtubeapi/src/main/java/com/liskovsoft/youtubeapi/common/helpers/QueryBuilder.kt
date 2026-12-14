@@ -79,13 +79,10 @@ internal class QueryBuilder(private val client: AppClient) {
             // Newer TV -tcl player variants use 8 digits timestamp, usually with 001 suffix, and dedicated nParam/nSig generation.
             // E.g. web: 20522 vs tv: 20522001
             // NOTE: wrong timestamp format yield 'page should be reloaded' error (this happens on the TV variant at least)
-            //if (signatureTimestamp == null || signatureTimestamp == -1)
-            //    signatureTimestamp = Helpers.parseInt(appService.signatureTimestamp?.let {
-            //        if (client.isTVClient && it.length == 5) it + "001" else it
-            //    }) // get it somewhere else?
             // NOTE: downgraded UAs use the same timestamp format for WEB and TV
             if (signatureTimestamp == null || signatureTimestamp == -1)
-                signatureTimestamp = Helpers.parseInt(appService.getSignatureTimestamp(client)) // get it somewhere else?
+                signatureTimestamp = if (client == AppClient.WEB_DUMMY) 20522 // bypass data extractor creation to save some time
+                    else Helpers.parseInt(appService.getSignatureTimestamp(client)) // get it somewhere else?
         }
 
         val json = """

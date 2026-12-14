@@ -1,6 +1,10 @@
 package com.liskovsoft.youtubeapi.app.potokennp2.generators
 
 import android.content.Context
+import android.hardware.display.DisplayManager
+import android.util.DisplayMetrics
+import android.view.Display
+import android.view.View
 import android.webkit.ConsoleMessage
 import android.webkit.JavascriptInterface
 import android.webkit.WebChromeClient
@@ -76,6 +80,8 @@ internal class TvPoTokenWebView4 private constructor(
 
         webViewSettings.userAgentString = USER_AGENT
         webViewSettings.blockNetworkLoads = true // the WebView does not need internet access
+        // BotGuard sees a page that has its storage
+        webViewSettings.domStorageEnabled = true
 
         // so that we can run async functions and get back the result
         webView.addJavascriptInterface(this, JS_INTERFACE)
@@ -108,6 +114,27 @@ internal class TvPoTokenWebView4 private constructor(
             // What failed before stays the error: the renderer may have died of it
             if (initError == null) onInitializationErrorCloseAndCancel(RendererGoneException(didCrash)) else close()
         }
+
+        layOutAtScreenSize(context)
+    }
+
+    /**
+     * BotGuard reads the page's size: a WebView in no window, never laid out, has none (0x0). Laid out at the size of the screen, out of
+     * any window, its page has it and is visible (a phone with Android 13, WebView 158: "867 390 visible").
+     */
+    @MainThread
+    private fun layOutAtScreenSize(context: Context) {
+        val metrics = DisplayMetrics()
+        val display = (context.getSystemService(Context.DISPLAY_SERVICE) as? DisplayManager)?.getDisplay(Display.DEFAULT_DISPLAY)
+
+        // The whole screen, the system bars too: an application context's display metrics don't have them
+        if (display != null) display.getRealMetrics(metrics) else metrics.setTo(context.resources.displayMetrics)
+
+        webView.measure(
+            View.MeasureSpec.makeMeasureSpec(metrics.widthPixels, View.MeasureSpec.EXACTLY),
+            View.MeasureSpec.makeMeasureSpec(metrics.heightPixels, View.MeasureSpec.EXACTLY)
+        )
+        webView.layout(0, 0, metrics.widthPixels, metrics.heightPixels)
     }
 
     private fun setSafeBrowsingEnabled(settings: WebSettings, enabled: Boolean) {
@@ -168,6 +195,10 @@ internal class TvPoTokenWebView4 private constructor(
             ?: getChallengeFromHomepage() ?: getLegacyChallengeData() ?: return
 
         runOnMainThread {
+//            // What BotGuard sees of the page
+//            webView.evaluateJavascriptLegacy("[innerWidth, innerHeight, document.visibilityState].join(' ')") {
+//                Log.d(TAG, "The page: %s", it)
+//            }
             webView.evaluateJavascriptLegacy(
                 """try {
                     if ($ytcfg)
@@ -316,7 +347,14 @@ internal class TvPoTokenWebView4 private constructor(
         ) ?: return
 
         Log.d(TAG, "GenerateIT response: $responseBody")
-        val (integrityToken, expirationTimeInSeconds) = parseIntegrityTokenData(responseBody)
+        // Not one of [token, ttl, threshold]: BotGuard made the token wrong. It would be a "broken WebView" (see
+        // keepInitError), and the WebView isn't
+        val (integrityToken, expirationTimeInSeconds) = try {
+            parseIntegrityTokenData(responseBody)
+        } catch (e: PoTokenException) {
+            onInitializationErrorCloseAndCancel(e)
+            return
+        }
 
         // MOD: backport Instant.now().plusSeconds
         // leave 10 minutes of margin just to be sure

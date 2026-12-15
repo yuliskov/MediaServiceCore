@@ -21,6 +21,23 @@ public class LoungeServiceTest {
     }
 
     @Test
+    public void currentIndexFollowsAutoplayAndReorderedQueues() {
+        String[] ids = {"a", "b", "c"};
+        Assert.assertEquals("1", LoungeService.currentIndex("b", ids, "0"));
+        Assert.assertEquals("0", LoungeService.currentIndex("b", new String[]{"b", "a"}, "1"));
+        Assert.assertNull(LoungeService.currentIndex("missing", ids, "2"));
+        Assert.assertEquals("2", LoungeService.currentIndex("c", null, "2"));
+    }
+
+    @Test
+    public void duplicateVideoNeedsAnUnambiguousIndex() {
+        String[] ids = {"a", "b", "a"};
+        Assert.assertEquals("2", LoungeService.currentIndex("a", ids, "2"));
+        Assert.assertNull(LoungeService.currentIndex("a", ids, "1"));
+        Assert.assertNull(LoungeService.currentIndex("a", ids, null));
+    }
+
+    @Test
     public void testCommandPackaging() {
         Map<String, String> onVolumeChanged = CommandParams.getOnVolumeChanged(50);
         Map<String, String> nowPlaying =

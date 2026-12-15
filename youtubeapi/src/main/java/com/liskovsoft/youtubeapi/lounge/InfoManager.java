@@ -3,15 +3,22 @@ package com.liskovsoft.youtubeapi.lounge;
 import com.liskovsoft.googlecommon.common.converters.jsonpath.WithJsonPath;
 import com.liskovsoft.youtubeapi.lounge.models.info.PlaylistInfo;
 import com.liskovsoft.youtubeapi.lounge.models.info.TokenInfoList;
+import com.liskovsoft.youtubeapi.lounge.models.bind.ScreenId;
 import retrofit2.Call;
 import retrofit2.http.Field;
+import retrofit2.http.FieldMap;
 import retrofit2.http.FormUrlEncoded;
 import retrofit2.http.GET;
 import retrofit2.http.POST;
 import retrofit2.http.Query;
 
+import java.util.Map;
+
 @WithJsonPath
 public interface InfoManager {
+    @GET("https://www.youtube.com/api/lounge/pairing/generate_screen_id?enable_screen_id_secret_generation=true")
+    Call<ScreenId> createScreenId();
+
     /**
      * <a href="https://square.github.io/retrofit/2.x/retrofit/index.html?retrofit2/http/Field.html">Field</a><br/>
      * <a href="https://square.github.io/retrofit/2.x/retrofit/retrofit2/http/FieldMap.html">FieldMap</a>
@@ -34,5 +41,6 @@ public interface InfoManager {
                                    @Field("pairing_code") String pairingCode,
                                    @Field("screen_id") String screenId,
                                    @Field("screen_name") String screenName,
-                                   @Field("device_id") String deviceId);
+                                   @Field("device_id") String deviceId,
+                                   @FieldMap Map<String, String> identity);
 }

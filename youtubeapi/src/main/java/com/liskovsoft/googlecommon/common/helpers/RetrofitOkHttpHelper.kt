@@ -65,6 +65,19 @@ internal object RetrofitOkHttpHelper {
 
     private fun createClient(): OkHttpClient {
         val builder = OkHttpManager.instance().client.newBuilder()
+        // SharedModules adds these two body loggers in debug builds. Lounge returns a
+        // persistent screen secret and also sends it as a query parameter or form field.
+        val interceptors = builder.interceptors()
+        for ((index, interceptor) in interceptors.withIndex()) {
+            when (interceptor.javaClass.name) {
+                "com.localebro.okhttpprofiler.OkHttpProfilerInterceptor",
+                "okhttp3.logging.HttpLoggingInterceptor" -> interceptors[index] = okhttp3.Interceptor { chain ->
+                    val request = chain.request()
+                    if (request.url().encodedPath().startsWith("/api/lounge/")) chain.proceed(request)
+                    else interceptor.intercept(chain)
+                }
+            }
+        }
         addCommonHeaders(builder)
         //addCronetInterceptor(builder)
         return builder.build()

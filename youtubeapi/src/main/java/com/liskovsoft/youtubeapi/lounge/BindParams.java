@@ -1,6 +1,18 @@
 package com.liskovsoft.youtubeapi.lounge;
 
+import java.util.HashMap;
+import java.util.Map;
+import okhttp3.HttpUrl;
+
 public class BindParams {
+    public static Map<String, String> pairingIdentity(String id, String secret) {
+        Map<String, String> fields = new HashMap<>();
+        fields.put("screenId", id);
+        fields.put("screenIdSecret", secret);
+        fields.put("enforce_screen_id_secret_validation", "true");
+        return fields;
+    }
+
     //public static final String DEVICE_ID = "2a026ce9-4429-4c5e-8ef5-0101eddf5671"; // Should be random UUID
     public static final String ZX = "xxxxxxxxxxxx";
     public static final String RID = "1337";
@@ -12,6 +24,7 @@ public class BindParams {
             "?device=LOUNGE_SCREEN" +
             "&theme=cl" +
             "&capabilities=dsp%2Cmic%2Cdpa" +
+            "&enforce_screen_id_secret_validation=true" +
             "&mdxVersion=2" +
             "&VER=8" +
             "&v=2" +
@@ -27,14 +40,16 @@ public class BindParams {
     public static String createBindRpcUrl(String screenName,
                                           String deviceId,
                                           String loungeToken,
+                                          String screenSecret,
                                           String sessionId,
                                           String gSessionId) {
-        return String.format("%s&name=%s&id=%s&loungeIdToken=%s&SID=%s&gsessionid=%s",
-                BIND_RPC_URL,
-                screenName,
-                deviceId,
-                loungeToken,
-                sessionId,
-                gSessionId);
+        return HttpUrl.get(BIND_RPC_URL).newBuilder()
+                .addQueryParameter("name", screenName)
+                .addQueryParameter("id", deviceId)
+                .addQueryParameter("loungeIdToken", loungeToken)
+                .addQueryParameter("screenIdSecret", screenSecret)
+                .addQueryParameter("SID", sessionId)
+                .addQueryParameter("gsessionid", gSessionId)
+                .build().toString();
     }
 }

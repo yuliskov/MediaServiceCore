@@ -49,6 +49,7 @@ public class MediaServiceData {
             | CONTENT_SHORTS_CHANNEL | CONTENT_SHORTS_NEWS;
     private static MediaServiceData sInstance;
     private String mScreenId;
+    private String mScreenSecret;
     private String mDeviceId;
     private String mOldAppVersion;
     private int mClientType;
@@ -118,7 +119,12 @@ public class MediaServiceData {
         return mScreenId;
     }
 
-    public void setScreenId(String screenId) {
+    public String getScreenSecret() {
+        return mScreenSecret;
+    }
+
+    public void setScreenIdentity(String screenId, String secret) {
+        mScreenSecret = secret;
         mScreenId = screenId;
         persistData();
     }
@@ -352,6 +358,7 @@ public class MediaServiceData {
         mIsSabrLiveEnabled = Helpers.parseBoolean(split, 26);
         mKeptAuthHeader = Helpers.parseStr(split, 27);
         mKeptTvPoToken = Helpers.parseStr(split, 28);
+        mScreenSecret = Helpers.parseStr(split, 29);
 
         boolean isAppUpdated = mOldAppVersion != null && !Helpers.equals(mOldAppVersion, appVersion);
 
@@ -382,7 +389,7 @@ public class MediaServiceData {
                         null, mEnabledFormats, null, null, mPoToken, mAppInfo,
                         null, mClientData, mHiddenContent, mIsMoreSubtitlesUnlocked,
                         null, mVisitorCookie, null, null, mFailedAppInfo, mIsLegacyUIEnabled,
-                        mIsSabrLiveEnabled, mKeptAuthHeader, mKeptTvPoToken));
+                        mIsSabrLiveEnabled, mKeptAuthHeader, mKeptTvPoToken, mScreenSecret));
     }
 
     private void persistCachedDataInt() {

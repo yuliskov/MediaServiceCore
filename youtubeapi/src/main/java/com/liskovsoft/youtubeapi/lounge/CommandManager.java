@@ -18,6 +18,7 @@ public interface CommandManager {
     Call<CommandList> getSessionData(@Query("name") String screenName,
                                      @Query("id") String deviceId,
                                      @Query("loungeIdToken") String loungeToken,
+                                     @Query("screenIdSecret") String screenSecret,
                                      @Field("count") int count);
 
     @FormUrlEncoded
@@ -25,6 +26,7 @@ public interface CommandManager {
     Call<Void> postCommand(@Query("name") String screenName,
                            @Query("id") String deviceId,
                            @Query("loungeIdToken") String loungeToken,
+                           @Query("screenIdSecret") String screenSecret,
                            @Query("SID") String sessionId,
                            @Query("gsessionid") String gSessionId,
                            @FieldMap Map<String, String> fields);

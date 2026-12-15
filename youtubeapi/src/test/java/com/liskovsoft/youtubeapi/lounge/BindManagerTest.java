@@ -20,7 +20,6 @@ import org.junit.Ignore;
 import org.junit.Test;
 import org.junit.runner.RunWith;
 import org.robolectric.RobolectricTestRunner;
-import org.robolectric.shadows.ShadowLog;
 import retrofit2.Call;
 
 import java.io.BufferedReader;
@@ -38,7 +37,8 @@ import static org.junit.Assert.assertNotNull;
 @RunWith(RobolectricTestRunner.class)
 public class BindManagerTest {
     private static final String SCREEN_NAME = "TubeNext";
-    private static final String DEVICE_ID = "2a026ce9-4429-4c5e-8ef5-0101eddf5671"; // Should be random UUID
+    private static final String DEVICE_ID = java.util.UUID.randomUUID().toString();
+    private String mScreenSecret;
     private BindManager mBindManager;
     private InfoManager mInfoManager;
     private CommandManager mCommandManager;
@@ -50,8 +50,6 @@ public class BindManagerTest {
         // https://github.com/robolectric/robolectric/issues/5115
         System.setProperty("javax.net.ssl.trustStoreType", "JKS");
 
-        ShadowLog.stream = System.out; // catch Log class output
-
         mBindManager = RetrofitHelper.create(BindManager.class);
         mInfoManager = RetrofitHelper.create(InfoManager.class);
         mCommandManager = RetrofitHelper.create(CommandManager.class);
@@ -62,7 +60,8 @@ public class BindManagerTest {
     public void testThatPairingCodeGeneratedSuccessfully() {
         TokenInfo screen = getScreen();
         Call<PairingCode> pairingCodeWrapper = mBindManager.getPairingCode(screen.getLoungeToken(),
-                screen.getScreenId(), SCREEN_NAME, BindParams.ACCESS_TYPE, BindParams.APP);
+                screen.getScreenId(), SCREEN_NAME, BindParams.ACCESS_TYPE, BindParams.APP,
+                BindParams.pairingIdentity(screen.getScreenId(), mScreenSecret));
         PairingCode pairingCode = RetrofitHelper.get(pairingCodeWrapper);
 
         // Pairing code XXX-XXX-XXX-XXX
@@ -77,14 +76,28 @@ public class BindManagerTest {
     public void testThatPairingCodeV2GeneratedSuccessfully() {
         TokenInfo screen = getScreen();
         Call<PairingCodeV2> pairingCodeWrapper = mBindManager.getPairingCodeV2(screen.getLoungeToken(),
-                screen.getScreenId(), SCREEN_NAME, BindParams.ACCESS_TYPE, BindParams.APP, DEVICE_ID, BindParams.QR);
+                screen.getScreenId(), SCREEN_NAME, BindParams.ACCESS_TYPE, BindParams.APP, DEVICE_ID, BindParams.QR,
+                BindParams.pairingIdentity(screen.getScreenId(), mScreenSecret));
         PairingCodeV2 pairingCode = RetrofitHelper.get(pairingCodeWrapper);
 
         assertNotNull("Pairing code parsed", pairingCode);
         String code = pairingCode.getPairingCode();
-        System.out.println("Pairing code V2: " + code);
         // Pairing code XXX XXX XXX XXX
-        org.junit.Assert.assertTrue("Pairing code format: " + code, code.matches("\\d{3}( \\d{3}){3}"));
+        org.junit.Assert.assertTrue("Pairing code format", code.matches("\\d{3}( \\d{3}){3}"));
+    }
+
+    @Test
+    public void testBindAndCommandUrlsEncodeIdentity() {
+        String secret = "test+/&=";
+        okhttp3.HttpUrl rpc = okhttp3.HttpUrl.get(BindParams.createBindRpcUrl(
+                "test & screen", DEVICE_ID, "token", secret, "sid", "gsid"));
+        okhttp3.HttpUrl command = mCommandManager.postCommand("test & screen", DEVICE_ID,
+                "token", secret, "sid", "gsid", java.util.Collections.singletonMap("count", "0")).request().url();
+        for (okhttp3.HttpUrl url : new okhttp3.HttpUrl[]{rpc, command}) {
+            org.junit.Assert.assertEquals(secret, url.queryParameter("screenIdSecret"));
+            org.junit.Assert.assertEquals("test & screen", url.queryParameter("name"));
+            org.junit.Assert.assertEquals("true", url.queryParameter("enforce_screen_id_secret_validation"));
+        }
     }
 
     @Test
@@ -94,6 +107,8 @@ public class BindManagerTest {
         CommandList bindData = getFirstBind(screen.getLoungeToken());
 
         assertNotNull("Contains bind data", bindData);
+        assertNotNull(bindData.getParam(CommandItem.TYPE_SESSION_ID));
+        assertNotNull(bindData.getParam(CommandItem.TYPE_G_SESSION_ID));
     }
 
     @Ignore("Expired token")
@@ -112,6 +127,27 @@ public class BindManagerTest {
         assertNotNull("Contains bind data", content);
     }
 
+    @Test
+    public void testLiveReadAndStateUpdate() throws IOException {
+        TokenInfo screen = getScreen();
+        String token = screen.getLoungeToken();
+        CommandList bind = getFirstBind(token);
+        assertNotNull(bind);
+        String sid = bind.getParam(CommandItem.TYPE_SESSION_ID);
+        String gsid = bind.getParam(CommandItem.TYPE_G_SESSION_ID);
+        Map<String, String> state = CommandParams.packageCommands(
+                CommandParams.getOnStateChange(0, 0, CommandParams.STATE_IDLE));
+        retrofit2.Response<Void> sent = mCommandManager.postCommand(
+                SCREEN_NAME, DEVICE_ID, token, mScreenSecret, sid, gsid, state).execute();
+        org.junit.Assert.assertTrue("State response " + sent.code(), sent.isSuccessful());
+        String url = BindParams.createBindRpcUrl(SCREEN_NAME, DEVICE_ID, token, mScreenSecret, sid, gsid);
+        OkHttpClient client = new OkHttpClient.Builder().readTimeout(45, TimeUnit.SECONDS).build();
+        try (Response response = client.newCall(new Builder().url(url).build()).execute()) {
+            org.junit.Assert.assertTrue("Read response " + response.code(), response.isSuccessful());
+            org.junit.Assert.assertTrue("Expected channel data", response.body().byteStream().read() >= 0);
+        }
+    }
+
     @Ignore("Long running test")
     @Test
     public void testBindStream() throws IOException {
@@ -126,6 +162,7 @@ public class BindManagerTest {
                 SCREEN_NAME,
                 DEVICE_ID,
                 screen.getLoungeToken(),
+                mScreenSecret,
                 sessionId,
                 gSessionId);
         Request request = new Builder().url(url).build();
@@ -157,14 +194,17 @@ public class BindManagerTest {
     }
 
     private CommandList getFirstBind(String loungeToken) {
-        Call<CommandList> bindDataWrapper = mCommandManager.getSessionData(SCREEN_NAME, DEVICE_ID, loungeToken, 0);
+        Call<CommandList> bindDataWrapper = mCommandManager.getSessionData(SCREEN_NAME, DEVICE_ID, loungeToken, mScreenSecret, 0);
 
         return RetrofitHelper.get(bindDataWrapper);
     }
 
     private TokenInfo getScreen() {
-        Call<ScreenId> screenIdWrapper = mBindManager.createScreenId();
+        Call<ScreenId> screenIdWrapper = mInfoManager.createScreenId();
         ScreenId screenId = RetrofitHelper.get(screenIdWrapper);
+        assertNotNull(screenId);
+        org.junit.Assert.assertTrue(screenId.isComplete());
+        mScreenSecret = screenId.getSecret();
 
         Call<TokenInfoList> tokenInfoListWrapper = mInfoManager.getTokenInfo(screenId.getScreenId());
         TokenInfoList tokenInfoList = RetrofitHelper.get(tokenInfoListWrapper);

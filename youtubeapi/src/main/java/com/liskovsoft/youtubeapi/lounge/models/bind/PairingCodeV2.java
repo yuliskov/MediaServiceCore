@@ -1,4 +1,4 @@
-package com.liskovsoft.youtubeapi.lounge.models.info;
+package com.liskovsoft.youtubeapi.lounge.models.bind;
 
 import com.liskovsoft.googlecommon.common.converters.regexp.RegExp;
 import com.liskovsoft.googlecommon.common.helpers.ServiceHelper;

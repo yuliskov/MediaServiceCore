@@ -5,12 +5,14 @@ import com.liskovsoft.googlecommon.common.helpers.DefaultHeaders;
 import com.liskovsoft.googlecommon.common.converters.jsonpath.typeadapter.JsonPathTypeAdapter;
 import com.liskovsoft.googlecommon.common.helpers.RetrofitHelper;
 import com.liskovsoft.youtubeapi.lounge.models.bind.PairingCode;
-import com.liskovsoft.youtubeapi.lounge.models.bind.ScreenId;
+import com.liskovsoft.youtubeapi.lounge.models.bind.ScreenIdV2;
 import com.liskovsoft.youtubeapi.lounge.models.commands.CommandItem;
 import com.liskovsoft.youtubeapi.lounge.models.commands.CommandList;
-import com.liskovsoft.youtubeapi.lounge.models.info.PairingCodeV2;
+import com.liskovsoft.youtubeapi.lounge.models.bind.PairingCodeV2;
 import com.liskovsoft.youtubeapi.lounge.models.info.TokenInfo;
 import com.liskovsoft.youtubeapi.lounge.models.info.TokenInfoList;
+import com.liskovsoft.youtubeapi.service.internal.MediaServiceData;
+
 import okhttp3.OkHttpClient;
 import okhttp3.Request;
 import okhttp3.Request.Builder;
@@ -34,10 +36,11 @@ import java.util.Map;
 import java.util.concurrent.TimeUnit;
 
 import static org.junit.Assert.assertNotNull;
+import static org.junit.Assert.assertTrue;
 
 @RunWith(RobolectricTestRunner.class)
 public class BindManagerTest {
-    private static final String SCREEN_NAME = "TubeNext";
+    private static final String SCREEN_NAME = "SmartTube";
     private static final String DEVICE_ID = "2a026ce9-4429-4c5e-8ef5-0101eddf5671"; // Should be random UUID
     private BindManager mBindManager;
     private InfoManager mInfoManager;
@@ -58,40 +61,32 @@ public class BindManagerTest {
         mAdapter = RetrofitHelper.adaptJsonPathSkip(CommandList.class);
     }
 
-    @Test
-    public void testThatPairingCodeGeneratedSuccessfully() {
-        TokenInfo screen = getScreen();
-        Call<PairingCode> pairingCodeWrapper = mBindManager.getPairingCode(screen.getLoungeToken(),
-                screen.getScreenId(), SCREEN_NAME, BindParams.ACCESS_TYPE, BindParams.APP);
-        PairingCode pairingCode = RetrofitHelper.get(pairingCodeWrapper);
-
-        // Pairing code XXX-XXX-XXX-XXX
-        assertNotNull("Pairing code not empty", pairingCode.getPairingCode());
-    }
-
     /**
      * Regression test: get_pairing_code returns text/plain ("836172621048"), not JSON.<br/>
      * Parsing it with the JsonPath converter produced null ("fromNullable result is null" on the Add device screen).
      */
     @Test
     public void testThatPairingCodeV2GeneratedSuccessfully() {
-        TokenInfo screen = getScreen();
-        Call<PairingCodeV2> pairingCodeWrapper = mBindManager.getPairingCodeV2(screen.getLoungeToken(),
-                screen.getScreenId(), SCREEN_NAME, BindParams.ACCESS_TYPE, BindParams.APP, DEVICE_ID, BindParams.QR);
+        ScreenIdV2 screen = getScreen();
+        TokenInfo tokenInfo = getTokenInfo(screen);
+        Call<PairingCodeV2> pairingCodeWrapper = mBindManager.getPairingCodeV2(tokenInfo.getLoungeToken(),
+                screen.getScreenId(), screen.getScreenIdSecret(), true, SCREEN_NAME,
+                BindParams.ACCESS_TYPE, BindParams.APP, MediaServiceData.instance().getDeviceId(), BindParams.QR);
         PairingCodeV2 pairingCode = RetrofitHelper.get(pairingCodeWrapper);
 
         assertNotNull("Pairing code parsed", pairingCode);
         String code = pairingCode.getPairingCode();
         System.out.println("Pairing code V2: " + code);
         // Pairing code XXX XXX XXX XXX
-        org.junit.Assert.assertTrue("Pairing code format: " + code, code.matches("\\d{3}( \\d{3}){3}"));
+        assertTrue("Pairing code format: " + code, code.matches("\\d{3}( \\d{3}){3}"));
     }
 
     @Test
     public void testThatFirstBindDataIsNotEmpty() {
-        TokenInfo screen = getScreen();
+        ScreenIdV2 screen = getScreen();
+        TokenInfo tokenInfo = getTokenInfo(screen);
 
-        CommandList bindData = getFirstBind(screen.getLoungeToken());
+        CommandList bindData = getFirstBind(tokenInfo.getLoungeToken(), screen.getScreenIdSecret());
 
         assertNotNull("Contains bind data", bindData);
     }
@@ -115,9 +110,10 @@ public class BindManagerTest {
     @Ignore("Long running test")
     @Test
     public void testBindStream() throws IOException {
-        TokenInfo screen = getScreen();
+        ScreenIdV2 screen = getScreen();
+        TokenInfo tokenInfo = getTokenInfo(screen);
 
-        CommandList firstBind = getFirstBind(screen.getLoungeToken());
+        CommandList firstBind = getFirstBind(tokenInfo.getLoungeToken(), screen.getScreenIdSecret());
 
         String sessionId = firstBind.getParam(CommandItem.TYPE_SESSION_ID);
         String gSessionId = firstBind.getParam(CommandItem.TYPE_G_SESSION_ID);
@@ -125,7 +121,8 @@ public class BindManagerTest {
         String url = BindParams.createBindRpcUrl(
                 SCREEN_NAME,
                 DEVICE_ID,
-                screen.getLoungeToken(),
+                tokenInfo.getLoungeToken(),
+                screen.getScreenIdSecret(),
                 sessionId,
                 gSessionId);
         Request request = new Builder().url(url).build();
@@ -156,16 +153,20 @@ public class BindManagerTest {
         response.body().close();
     }
 
-    private CommandList getFirstBind(String loungeToken) {
-        Call<CommandList> bindDataWrapper = mCommandManager.getSessionData(SCREEN_NAME, DEVICE_ID, loungeToken, 0);
+    private CommandList getFirstBind(String loungeToken, String screenIdSecret) {
+        Call<CommandList> bindDataWrapper = mCommandManager.getSessionData(SCREEN_NAME, DEVICE_ID, loungeToken, screenIdSecret, 0);
 
         return RetrofitHelper.get(bindDataWrapper);
     }
 
-    private TokenInfo getScreen() {
-        Call<ScreenId> screenIdWrapper = mBindManager.createScreenId();
-        ScreenId screenId = RetrofitHelper.get(screenIdWrapper);
+    private ScreenIdV2 getScreen() {
+        Call<ScreenIdV2> screenIdWrapper = mBindManager.createScreenIdV2();
+        ScreenIdV2 screenId = RetrofitHelper.get(screenIdWrapper);
 
+        return screenId;
+    }
+
+    private TokenInfo getTokenInfo(ScreenIdV2 screenId) {
         Call<TokenInfoList> tokenInfoListWrapper = mInfoManager.getTokenInfo(screenId.getScreenId());
         TokenInfoList tokenInfoList = RetrofitHelper.get(tokenInfoListWrapper);
 

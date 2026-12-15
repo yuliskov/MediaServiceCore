@@ -16,6 +16,7 @@ import com.liskovsoft.youtubeapi.app.models.cached.AppInfoCached;
 import com.liskovsoft.youtubeapi.app.models.cached.ClientDataCached;
 import com.liskovsoft.youtubeapi.app.playerdata.PlayerExtractorCache;
 import com.liskovsoft.youtubeapi.app.potokencloud.PoTokenResponse;
+import com.liskovsoft.youtubeapi.lounge.models.bind.ScreenIdV2;
 
 import java.util.UUID;
 
@@ -48,7 +49,7 @@ public class MediaServiceData {
             | CONTENT_SHORTS_SUBSCRIPTIONS | CONTENT_SHORTS_HISTORY | CONTENT_SHORTS_TRENDING
             | CONTENT_SHORTS_CHANNEL | CONTENT_SHORTS_NEWS;
     private static MediaServiceData sInstance;
-    private String mScreenId;
+    private ScreenIdV2 mScreenId;
     private String mDeviceId;
     private String mOldAppVersion;
     private int mClientType;
@@ -114,11 +115,11 @@ public class MediaServiceData {
         return sInstance;
     }
 
-    public String getScreenId() {
+    public ScreenIdV2 getScreenId() {
         return mScreenId;
     }
 
-    public void setScreenId(String screenId) {
+    public void setScreenId(ScreenIdV2 screenId) {
         mScreenId = screenId;
         persistData();
     }
@@ -328,7 +329,7 @@ public class MediaServiceData {
         String appVersion = AppInfoHelpers.getAppVersionName(mGlobalPrefs.getContext());
 
         // null for ScreenItem
-        mScreenId = Helpers.parseStr(split, 1);
+        mScreenId = Helpers.parseItem(split, 1, ScreenIdV2::fromString);
         mDeviceId = Helpers.parseStr(split, 2);
         //String lastPlayerUrl = AppConstants.playerUrls.get(0); // fallback url for nfunc extractor
         mOldAppVersion = Helpers.parseStr(split, 3);

@@ -12,6 +12,7 @@ public class BindParams {
             "?device=LOUNGE_SCREEN" +
             "&theme=cl" +
             "&capabilities=dsp%2Cmic%2Cdpa" +
+            "&enforce_screen_id_secret_validation=true" +
             "&mdxVersion=2" +
             "&VER=8" +
             "&v=2" +

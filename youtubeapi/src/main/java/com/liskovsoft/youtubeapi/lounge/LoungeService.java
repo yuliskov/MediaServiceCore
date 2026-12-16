@@ -16,26 +16,33 @@ import com.liskovsoft.youtubeapi.lounge.models.bind.PairingCodeV2;
 import com.liskovsoft.youtubeapi.lounge.models.info.TokenInfo;
 import com.liskovsoft.youtubeapi.lounge.models.info.TokenInfoList;
 import com.liskovsoft.youtubeapi.service.internal.MediaServiceData;
+import okhttp3.FormBody;
+import okhttp3.HttpUrl;
 import okhttp3.OkHttpClient;
 import okhttp3.Request;
-import okhttp3.Request.Builder;
 import okhttp3.Response;
 import retrofit2.Call;
 
 import java.io.BufferedReader;
 import java.io.ByteArrayInputStream;
 import java.io.IOException;
-import java.io.InputStream;
 import java.io.InputStreamReader;
 import java.io.InterruptedIOException;
 import java.net.SocketTimeoutException;
 import java.nio.charset.Charset;
 import java.util.Map;
 import java.util.concurrent.TimeUnit;
+import java.util.regex.Matcher;
+import java.util.regex.Pattern;
 
 public class LoungeService {
     private static final String TAG = LoungeService.class.getSimpleName();
     private static final long TOKEN_ACTIVE_TIME_MS = 30 * 60 * 1_000;
+    private static final long MAX_RETRY_DELAY_MS = 30_000;
+    // Index of a server message: [[12,["setPlaylist",{...}]]
+    private static final Pattern ARRAY_ID = Pattern.compile("\\[(\\d+),\\[\"");
+    private OkHttpClient mListenClient;
+    private int mLastArrayId = -1;
     private static LoungeService sInstance;
     private final BindManager mBindManager;
     private final InfoManager mInfoManager;
@@ -135,18 +142,17 @@ public class LoungeService {
      * Process couldn't be stopped, only interrupted.
      */
     public void startListening(OnCommand callback) {
-        // It's common to stream to be interrupted multiple times
+        // The server ends every read session after a while: the next one resumes the same session right away, so
+        // nothing sent in between is lost. Only failures wait before retrying, longer each time.
+        int failures = 0;
+
         while (true) {
             try {
                 initConstants();
-                startListeningInt(callback);
-                Thread.sleep(3_000); // fix too frequent request
+                failures = listen(callback) ? 0 : failures + 1;
             } catch (SocketTimeoutException e) {
                 Log.e(TAG, "Connection hanged. Reconnecting...");
             } catch (InterruptedIOException e) {
-                Log.e(TAG, "Oops. Stopping. Listening thread interrupted.");
-                break;
-            } catch (InterruptedException e) {
                 Log.e(TAG, "Oops. Stopping. Listening thread interrupted.");
                 break;
             } catch (NullPointerException e) {
@@ -155,7 +161,17 @@ public class LoungeService {
                 break;
             } catch (Exception e) {
                 Log.e(TAG, e.getMessage());
+                failures++;
                 // Continue to listen whichever is happening.
+            }
+
+            if (failures > 0) {
+                try {
+                    Thread.sleep(Math.min(MAX_RETRY_DELAY_MS, 1_000L << Math.min(failures - 1, 5)));
+                } catch (InterruptedException e) {
+                    Log.e(TAG, "Oops. Stopping. Listening thread interrupted.");
+                    break;
+                }
             }
         }
     }
@@ -178,73 +194,156 @@ public class LoungeService {
         }
     }
 
-    private void startListeningInt(OnCommand callback) throws IOException {
-        Log.d(TAG, "Opening session...");
-
-        CommandList sessionInfos = getSessionBind();
-
-        if (sessionInfos == null) {
-            Log.e(TAG, "Can't open a session because it's empty. Expired lounge token or too frequent request?");
-            mLoungeToken = null;
-            return;
+    /**
+     * Reads one session's worth of commands. Opens a session first if there is none.
+     *
+     * @return false when the session couldn't be opened or was refused
+     */
+    private boolean listen(OnCommand callback) throws IOException {
+        if (mLoungeToken == null) {
+            Log.e(TAG, "No lounge token");
+            mSessionId = null;
+            return false;
         }
 
-        mSessionId = sessionInfos.getParam(CommandItem.TYPE_SESSION_ID);
-        mGSessionId = sessionInfos.getParam(CommandItem.TYPE_G_SESSION_ID);
+        if (mSessionId == null || mGSessionId == null) {
+            if (!openSession()) {
+                Log.e(TAG, "Can't open a session. Expired lounge token or too frequent request?");
+                mSessionId = null;
+                mLoungeToken = null;
+                return false;
+            }
+        }
 
-        Log.d(TAG, "SID: %s, gsessionid: %s", mSessionId, mGSessionId);
-
+        // AID: the last message seen. The server sends again whatever came after it, also while no read was open.
         String url = BindParams.createBindRpcUrl(
                 mScreenName,
                 mDeviceId,
                 mLoungeToken,
                 mScreenIdSecret,
                 mSessionId,
-                mGSessionId);
-        Request request = new Builder().url(url).build();
-        OkHttpClient.Builder builder = new OkHttpClient.Builder();
+                mGSessionId,
+                mLastArrayId);
 
-        // No command during one minute could be a sign of hanged connection.
-        builder.readTimeout(60_000, TimeUnit.MILLISECONDS);
+        Log.d(TAG, "Starting read session (AID %s)...", mLastArrayId);
 
-        OkHttpClient client = builder.build();
-
-        Log.d(TAG, "Starting read session...");
-
-        Response response = client.newCall(request).execute();
-
-        InputStream in = response.body().byteStream();
-        BufferedReader reader = new BufferedReader(new InputStreamReader(in));
-        String result = "";
-        String line = "";
-
-        // Skip initial commands: TYPE_SESSION_ID, TYPE_G_SESSION_ID, TYPE_LOUNGE_STATUS, TYPE_GET_NOW_PLAYING
-        //processCommands(sessionInfos, callback);
-
-        while((line = reader.readLine()) != null) {
-            if (mLoungeToken == null) {
-                // restart service
-                break;
+        try (Response response = getListenClient().newCall(new Request.Builder().url(url).build()).execute()) {
+            if (!response.isSuccessful()) {
+                // The session expired on the server (e.g. 400 Unknown SID) or the token is no longer valid
+                Log.e(TAG, "Read session refused: HTTP %s. Opening a new session...", response.code());
+                mSessionId = null;
+                if (response.code() == 401 || response.code() == 403) {
+                    mLoungeToken = null;
+                }
+                return false;
             }
 
-            result += line + "\n";
+            BufferedReader reader = new BufferedReader(new InputStreamReader(response.body().byteStream()));
+            StringBuilder result = new StringBuilder();
+            String line;
 
-            boolean isLastLine = line.equals("]") && !result.endsWith("\"noop\"]\n]\n");
+            while ((line = reader.readLine()) != null) {
+                if (mLoungeToken == null) {
+                    // restart service
+                    mSessionId = null;
+                    break;
+                }
 
-            if (isLastLine) {
-                Log.d(TAG, "New command: \n" + result);
+                result.append(line).append('\n');
 
-                CommandList infos = toCommandInfos(result);
+                if (line.equals("]")) {
+                    String chunk = result.toString();
+                    result.setLength(0);
+                    int count = updateLastArrayId(chunk);
 
-                processCommands(infos, callback);
-
-                result = "";
+                    if (count > countOccurrences(chunk, "[\"noop\"]")) { // skip keep-alive chunks
+                        Log.d(TAG, "New command: \n" + chunk);
+                        processCommands(toCommandInfos(chunk), callback);
+                    }
+                }
             }
         }
 
-        Log.d(TAG, "Closing session...");
+        Log.d(TAG, "Read session ended");
 
-        response.body().close();
+        return true;
+    }
+
+    private boolean openSession() throws IOException {
+        Log.d(TAG, "Opening session...");
+
+        HttpUrl url = HttpUrl.get(BindParams.BIND_DATA_URL).newBuilder()
+                .addQueryParameter("name", mScreenName)
+                .addQueryParameter("id", mDeviceId)
+                .addQueryParameter("loungeIdToken", mLoungeToken)
+                .addQueryParameter("screenIdSecret", mScreenIdSecret)
+                .build();
+        Request request = new Request.Builder().url(url).post(new FormBody.Builder().add("count", "0").build()).build();
+
+        try (Response response = getListenClient().newCall(request).execute()) {
+            if (!response.isSuccessful()) {
+                Log.e(TAG, "Open session: HTTP %s", response.code());
+                return false;
+            }
+
+            String body = response.body().string();
+            CommandList sessionInfos = toCommandInfos(body);
+
+            if (sessionInfos == null) {
+                return false;
+            }
+
+            mSessionId = sessionInfos.getParam(CommandItem.TYPE_SESSION_ID);
+            mGSessionId = sessionInfos.getParam(CommandItem.TYPE_G_SESSION_ID);
+            // Skip initial commands: TYPE_SESSION_ID, TYPE_G_SESSION_ID, TYPE_LOUNGE_STATUS, TYPE_GET_NOW_PLAYING
+            mLastArrayId = -1;
+            updateLastArrayId(body);
+
+            Log.d(TAG, "SID: %s, gsessionid: %s", mSessionId, mGSessionId);
+
+            return mSessionId != null && mGSessionId != null;
+        }
+    }
+
+    /**
+     * @return how many messages the chunk has
+     */
+    private int updateLastArrayId(String chunk) {
+        Matcher matcher = ARRAY_ID.matcher(chunk);
+        int count = 0;
+
+        while (matcher.find()) {
+            count++;
+            try {
+                mLastArrayId = Math.max(mLastArrayId, Integer.parseInt(matcher.group(1)));
+            } catch (NumberFormatException e) {
+                // ignore
+            }
+        }
+
+        return count;
+    }
+
+    private static int countOccurrences(String text, String part) {
+        int count = 0;
+
+        for (int i = text.indexOf(part); i >= 0; i = text.indexOf(part, i + part.length())) {
+            count++;
+        }
+
+        return count;
+    }
+
+    private OkHttpClient getListenClient() {
+        if (mListenClient == null) {
+            // No command during one minute could be a sign of hanged connection.
+            mListenClient = new OkHttpClient.Builder()
+                    .connectTimeout(15_000, TimeUnit.MILLISECONDS)
+                    .readTimeout(60_000, TimeUnit.MILLISECONDS)
+                    .build();
+        }
+
+        return mListenClient;
     }
 
     private void processCommands(CommandList commandList, OnCommand callback) {
@@ -380,12 +479,6 @@ public class LoungeService {
             mLoungeToken = tokenInfo.getLoungeToken();
             mTokenInitTimeMs = System.currentTimeMillis();
         }
-    }
-
-    private CommandList getSessionBind() {
-        Call<CommandList> bindDataWrapper = mCommandManager.getSessionData(mScreenName, mDeviceId, mLoungeToken, mScreenIdSecret, 0);
-
-        return RetrofitHelper.get(bindDataWrapper);
     }
 
     private CommandList toCommandInfos(String result) {

@@ -89,7 +89,7 @@ public class LoungeService {
                 BindParams.APP,
                 mDeviceId,
                 BindParams.QR);
-        PairingCodeV2 pairingCode = RetrofitHelper.get(pairingCodeWrapper);
+        PairingCodeV2 pairingCode = RetrofitHelper.getWithErrors(pairingCodeWrapper);
 
         mLoungeToken = null; // apply changes (restart the service)
 

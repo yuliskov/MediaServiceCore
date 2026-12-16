@@ -226,18 +226,26 @@ public class RetrofitHelper {
         if (response.code() == 400 || response.code() == 401 || response.code() == 403 || response.code() == 428) {
             Gson gson = new GsonBuilder().create();
             try (ResponseBody body = response.errorBody()) {
-                String errorMsg;
+                String errorMsg = null;
                 String errorData = body != null ? body.string() : null;
 
                 try {
                     ErrorResponse error = errorData != null ? gson.fromJson(errorData, ErrorResponse.class) : null;
                     errorMsg = error != null && error.getError() != null ? ErrorResponse.class.getSimpleName() + ": " + error.getError().getMessage() : null;
                 } catch (JsonSyntaxException e) {
-                    AuthErrorResponse authError = gson.fromJson(errorData, AuthErrorResponse.class);
-                    errorMsg = "AuthError: " + authError.getError();
+                    // NOP
                 }
 
-                errorMsg = errorMsg != null ? errorMsg : String.format("Unknown %s error", response.code());
+                if (errorMsg == null) {
+                    try {
+                        AuthErrorResponse authError = gson.fromJson(errorData, AuthErrorResponse.class);
+                        errorMsg = "AuthError: " + authError.getError();
+                    } catch (JsonSyntaxException e) {
+                        // NOP
+                    }
+                }
+
+                errorMsg = errorMsg != null ? errorMsg : String.format("%s error: %s", response.code(), response.message());
 
                 Log.e(TAG, errorMsg);
                 throw new IllegalStateException(errorMsg);

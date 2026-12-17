@@ -36,6 +36,7 @@ import java.util.concurrent.TimeUnit;
 public class LoungeService {
     private static final String TAG = LoungeService.class.getSimpleName();
     private static final long TOKEN_ACTIVE_TIME_MS = 30 * 60 * 1_000;
+    private static final long SECRET_RESET_COOLDOWN_MS = 10 * 60 * 1_000;
     private static LoungeService sInstance;
     private final BindManager mBindManager;
     private final InfoManager mInfoManager;
@@ -45,6 +46,7 @@ public class LoungeService {
     private String mLoungeToken;
     private String mDeviceId;
     private long mTokenInitTimeMs;
+    private long mLastSecretResetMs;
     private String mScreenId;
     private String mScreenIdSecret;
     private String mSessionId;
@@ -68,13 +70,13 @@ public class LoungeService {
         return sInstance;
     }
 
-    public String getPairingCode() {
+    public synchronized String getPairingCode() {
         initConstants();
 
-        return getPairingCodeInt();
+        return getPairingCodeInt(true);
     }
 
-    private String getPairingCodeInt() {
+    private String getPairingCodeInt(boolean allowRetry) {
         if (mLoungeToken == null || mScreenId == null) {
             return null;
         }
@@ -89,7 +91,14 @@ public class LoungeService {
                 BindParams.APP,
                 mDeviceId,
                 BindParams.QR);
-        PairingCodeV2 pairingCode = RetrofitHelper.getWithErrors(pairingCodeWrapper);
+        retrofit2.Response<PairingCodeV2> response = RetrofitHelper.getResponse(pairingCodeWrapper);
+
+        if (allowRetry && isInvalidSecret(response) && resetScreenIdIfAllowed()) {
+            initConstants();
+            return getPairingCodeInt(false);
+        }
+
+        PairingCodeV2 pairingCode = response != null && response.isSuccessful() ? response.body() : null;
 
         mLoungeToken = null; // apply changes (restart the service)
 
@@ -103,7 +112,11 @@ public class LoungeService {
      *
      * @return true if the code was accepted
      */
-    public boolean registerPairingCode(String pairingCode) {
+    public synchronized boolean registerPairingCode(String pairingCode) {
+        return registerPairingCodeInt(pairingCode, true);
+    }
+
+    private boolean registerPairingCodeInt(String pairingCode, boolean allowRetry) {
         if (pairingCode == null || pairingCode.isEmpty()) {
             return false;
         }
@@ -125,6 +138,10 @@ public class LoungeService {
                 mScreenName,
                 mDeviceId);
         retrofit2.Response<Void> response = RetrofitHelper.getResponse(wrapper);
+
+        if (allowRetry && isInvalidSecret(response) && resetScreenIdIfAllowed()) {
+            return registerPairingCodeInt(pairingCode, false);
+        }
 
         boolean success = response != null && response.isSuccessful();
         Log.d(TAG, "Register pairing code: %s", success ? "success" : "failure");
@@ -160,7 +177,7 @@ public class LoungeService {
         }
     }
 
-    private void initConstants() {
+    private synchronized void initConstants() {
         if (mScreenName == null) {
             mScreenName = String.format(
                     "%s (%s)",
@@ -212,6 +229,17 @@ public class LoungeService {
         Log.d(TAG, "Starting read session...");
 
         Response response = client.newCall(request).execute();
+
+        if (!response.isSuccessful()) {
+            Log.e(TAG, "Read session failed with HTTP %s", response.code());
+            if (isInvalidSecret(response)) {
+                resetScreenIdIfAllowed();
+            }
+            if (response.body() != null) {
+                response.body().close();
+            }
+            return;
+        }
 
         InputStream in = response.body().byteStream();
         BufferedReader reader = new BufferedReader(new InputStreamReader(in));
@@ -383,9 +411,61 @@ public class LoungeService {
     }
 
     private CommandList getSessionBind() {
-        Call<CommandList> bindDataWrapper = mCommandManager.getSessionData(mScreenName, mDeviceId, mLoungeToken, mScreenIdSecret, 0);
+        return getSessionBindInt(true);
+    }
 
-        return RetrofitHelper.get(bindDataWrapper);
+    private CommandList getSessionBindInt(boolean allowRetry) {
+        Call<CommandList> bindDataWrapper = mCommandManager.getSessionData(mScreenName, mDeviceId, mLoungeToken, mScreenIdSecret, 0);
+        retrofit2.Response<CommandList> response = RetrofitHelper.getResponse(bindDataWrapper);
+
+        if (allowRetry && isInvalidSecret(response) && resetScreenIdIfAllowed()) {
+            initConstants();
+            return getSessionBindInt(false);
+        }
+
+        return response != null && response.isSuccessful() ? response.body() : null;
+    }
+
+    private synchronized boolean resetScreenIdIfAllowed() {
+        long now = System.currentTimeMillis();
+        if (now - mLastSecretResetMs < SECRET_RESET_COOLDOWN_MS) {
+            Log.w(TAG, "Skipping screenId reset (cooldown active)");
+            return false;
+        }
+
+        Log.w(TAG, "Invalid/expired screenIdSecret detected; resetting screenId");
+        mLastSecretResetMs = now;
+        MediaServiceData.instance().setScreenId(null);
+        mScreenId = null;
+        mScreenIdSecret = null;
+        mLoungeToken = null;
+        return true;
+    }
+
+    private static boolean isInvalidSecret(retrofit2.Response<?> response) {
+        if (response == null || response.code() != 403 || response.errorBody() == null) {
+            return false;
+        }
+
+        try {
+            String body = response.errorBody().string();
+            return body != null && body.toLowerCase().contains("screen id secret");
+        } catch (IOException e) {
+            return false;
+        }
+    }
+
+    private static boolean isInvalidSecret(Response response) {
+        if (response == null || response.code() != 403 || response.body() == null) {
+            return false;
+        }
+
+        try {
+            String body = response.body().string();
+            return body != null && body.toLowerCase().contains("screen id secret");
+        } catch (IOException e) {
+            return false;
+        }
     }
 
     private CommandList toCommandInfos(String result) {

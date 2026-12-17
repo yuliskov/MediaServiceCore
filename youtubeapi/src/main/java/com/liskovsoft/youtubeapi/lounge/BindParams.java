@@ -1,5 +1,7 @@
 package com.liskovsoft.youtubeapi.lounge;
 
+import okhttp3.HttpUrl;
+
 public class BindParams {
     //public static final String DEVICE_ID = "2a026ce9-4429-4c5e-8ef5-0101eddf5671"; // Should be random UUID
     public static final String ZX = "xxxxxxxxxxxx";
@@ -31,13 +33,29 @@ public class BindParams {
                                           String screenIdSecret,
                                           String sessionId,
                                           String gSessionId) {
-        return String.format("%s&name=%s&id=%s&loungeIdToken=%s&screenIdSecret=%s&SID=%s&gsessionid=%s",
-                BIND_RPC_URL,
-                screenName,
-                deviceId,
-                loungeToken,
-                screenIdSecret,
-                sessionId,
-                gSessionId);
+        HttpUrl baseUrl = HttpUrl.parse(BIND_RPC_URL);
+        if (baseUrl == null) {
+            return String.format("%s&name=%s&id=%s&loungeIdToken=%s&screenIdSecret=%s&SID=%s&gsessionid=%s",
+                    BIND_RPC_URL,
+                    screenName,
+                    deviceId,
+                    loungeToken,
+                    screenIdSecret,
+                    sessionId,
+                    gSessionId);
+        }
+
+        HttpUrl.Builder builder = baseUrl.newBuilder()
+                .addQueryParameter("name", screenName)
+                .addQueryParameter("id", deviceId)
+                .addQueryParameter("loungeIdToken", loungeToken)
+                .addQueryParameter("SID", sessionId)
+                .addQueryParameter("gsessionid", gSessionId);
+
+        if (screenIdSecret != null) {
+            builder.addQueryParameter("screenIdSecret", screenIdSecret);
+        }
+
+        return builder.build().toString();
     }
 }

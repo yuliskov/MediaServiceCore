@@ -12,6 +12,7 @@ public class BindParams {
             "?device=LOUNGE_SCREEN" +
             "&theme=cl" +
             "&capabilities=dsp%2Cmic%2Cdpa" +
+            "&enforce_screen_id_secret_validation=true" +
             "&mdxVersion=2" +
             "&VER=8" +
             "&v=2" +
@@ -27,13 +28,15 @@ public class BindParams {
     public static String createBindRpcUrl(String screenName,
                                           String deviceId,
                                           String loungeToken,
+                                          String screenIdSecret,
                                           String sessionId,
                                           String gSessionId) {
-        return String.format("%s&name=%s&id=%s&loungeIdToken=%s&SID=%s&gsessionid=%s",
+        return String.format("%s&name=%s&id=%s&loungeIdToken=%s&screenIdSecret=%s&SID=%s&gsessionid=%s",
                 BIND_RPC_URL,
                 screenName,
                 deviceId,
                 loungeToken,
+                screenIdSecret,
                 sessionId,
                 gSessionId);
     }

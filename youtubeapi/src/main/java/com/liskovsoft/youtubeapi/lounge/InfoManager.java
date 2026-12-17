@@ -33,6 +33,8 @@ public interface InfoManager {
                                    @Field("app") String app,
                                    @Field("pairing_code") String pairingCode,
                                    @Field("screen_id") String screenId,
+                                   @Field("screenIdSecret") String screenIdSecret,
+                                   @Field("enforce_screen_id_secret_validation") Boolean screenIdSecretValidation,
                                    @Field("screen_name") String screenName,
                                    @Field("device_id") String deviceId);
 }

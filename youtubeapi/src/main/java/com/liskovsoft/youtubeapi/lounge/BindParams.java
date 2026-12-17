@@ -33,19 +33,7 @@ public class BindParams {
                                           String screenIdSecret,
                                           String sessionId,
                                           String gSessionId) {
-        HttpUrl baseUrl = HttpUrl.parse(BIND_RPC_URL);
-        if (baseUrl == null) {
-            return String.format("%s&name=%s&id=%s&loungeIdToken=%s&screenIdSecret=%s&SID=%s&gsessionid=%s",
-                    BIND_RPC_URL,
-                    screenName,
-                    deviceId,
-                    loungeToken,
-                    screenIdSecret,
-                    sessionId,
-                    gSessionId);
-        }
-
-        HttpUrl.Builder builder = baseUrl.newBuilder()
+        HttpUrl.Builder builder = HttpUrl.get(BIND_RPC_URL).newBuilder()
                 .addQueryParameter("name", screenName)
                 .addQueryParameter("id", deviceId)
                 .addQueryParameter("loungeIdToken", loungeToken)

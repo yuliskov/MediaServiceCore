@@ -20,6 +20,7 @@ import okhttp3.OkHttpClient;
 import okhttp3.Request;
 import okhttp3.Request.Builder;
 import okhttp3.Response;
+import okhttp3.ResponseBody;
 import retrofit2.Call;
 
 import java.io.BufferedReader;
@@ -30,6 +31,7 @@ import java.io.InputStreamReader;
 import java.io.InterruptedIOException;
 import java.net.SocketTimeoutException;
 import java.nio.charset.Charset;
+import java.util.Locale;
 import java.util.Map;
 import java.util.concurrent.TimeUnit;
 
@@ -98,7 +100,11 @@ public class LoungeService {
             return getPairingCodeInt(false);
         }
 
-        PairingCodeV2 pairingCode = response != null && response.isSuccessful() ? response.body() : null;
+        if (response != null && !response.isSuccessful()) {
+            throw new IllegalStateException(String.format("getPairingCode failed with HTTP %s", response.code()));
+        }
+
+        PairingCodeV2 pairingCode = response != null ? response.body() : null;
 
         mLoungeToken = null; // apply changes (restart the service)
 
@@ -144,6 +150,9 @@ public class LoungeService {
         }
 
         boolean success = response != null && response.isSuccessful();
+        if (success && !allowRetry) {
+            mLoungeToken = null; // restart listener onto the new screenId
+        }
         Log.d(TAG, "Register pairing code: %s", success ? "success" : "failure");
         return success;
     }
@@ -232,11 +241,11 @@ public class LoungeService {
 
         if (!response.isSuccessful()) {
             Log.e(TAG, "Read session failed with HTTP %s", response.code());
-            if (isInvalidSecret(response)) {
-                resetScreenIdIfAllowed();
-            }
-            if (response.body() != null) {
-                response.body().close();
+            try (ResponseBody errorBody = response.body()) {
+                if (response.code() == 403 && errorBody != null && isInvalidSecretBody(errorBody.string())) {
+                    resetScreenIdIfAllowed();
+                }
+            } catch (IOException ignored) {
             }
             return;
         }
@@ -349,7 +358,7 @@ public class LoungeService {
         }
     }
 
-    public void resetData() {
+    public synchronized void resetData() {
         MediaServiceData.instance().setScreenId(null);
         MediaServiceData.instance().setDeviceId(null);
         mScreenId = null;
@@ -439,6 +448,8 @@ public class LoungeService {
         mScreenId = null;
         mScreenIdSecret = null;
         mLoungeToken = null;
+        mSessionId = null;
+        mGSessionId = null;
         return true;
     }
 
@@ -448,24 +459,14 @@ public class LoungeService {
         }
 
         try {
-            String body = response.errorBody().string();
-            return body != null && body.toLowerCase().contains("screen id secret");
+            return isInvalidSecretBody(response.errorBody().string());
         } catch (IOException e) {
             return false;
         }
     }
 
-    private static boolean isInvalidSecret(Response response) {
-        if (response == null || response.code() != 403 || response.body() == null) {
-            return false;
-        }
-
-        try {
-            String body = response.body().string();
-            return body != null && body.toLowerCase().contains("screen id secret");
-        } catch (IOException e) {
-            return false;
-        }
+    private static boolean isInvalidSecretBody(String body) {
+        return body != null && body.toLowerCase(Locale.ROOT).contains("screen id secret");
     }
 
     private CommandList toCommandInfos(String result) {

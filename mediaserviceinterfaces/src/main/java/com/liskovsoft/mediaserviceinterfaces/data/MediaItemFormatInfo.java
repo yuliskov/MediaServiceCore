@@ -1,5 +1,7 @@
 package com.liskovsoft.mediaserviceinterfaces.data;
 
+import androidx.annotation.Nullable;
+
 import io.reactivex.Observable;
 
 import java.io.InputStream;
@@ -140,5 +142,10 @@ public interface MediaItemFormatInfo extends FormatInfoProvision {
         String getOsName();
         String getOsVersion();
         String getUserAgent();
+        @Nullable
+        String getDeviceMake();
+        @Nullable
+        String getDeviceModel();
+        int getAndroidSdkVersion(); // -1 if absent
     }
 }

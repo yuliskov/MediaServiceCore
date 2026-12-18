@@ -85,14 +85,19 @@ internal enum class AppClient(
     val referer: String? = client.REFERER
 
     private val osName: String = client.OS_NAME
-
     private val osVersion: String = client.OS_VERSION
+    private val deviceMake: String? = client.DEVICE_MAKE
+    private val deviceModel: String? = client.DEVICE_MODEL
+    private val androidSdkVersion: Int? = client.SDK_VERSION
 
     override fun getClientName() = clientName
     override fun getClientVersion() = clientVersion
     override fun getOsName() = osName
     override fun getOsVersion() = osVersion
     override fun getUserAgent() = userAgent
+    override fun getDeviceMake() = deviceMake
+    override fun getDeviceModel() = deviceModel
+    override fun getAndroidSdkVersion() = androidSdkVersion ?: -1
 
     fun getRefererUrl(videoId: String?): String? {
         if (videoId == null || referer == null)

@@ -2,6 +2,7 @@ package com.liskovsoft.youtubeapi.app;
 
 import androidx.annotation.Nullable;
 
+import com.liskovsoft.sharedutils.helpers.Helpers;
 import com.liskovsoft.youtubeapi.app.models.AppInfo;
 import com.liskovsoft.youtubeapi.app.models.ClientData;
 import com.liskovsoft.youtubeapi.app.models.TvConfig;
@@ -15,6 +16,9 @@ import com.liskovsoft.youtubeapi.service.internal.MediaServiceData;
 
 import retrofit2.Call;
 import retrofit2.Response;
+
+import java.util.LinkedHashMap;
+import java.util.Map;
 
 class AppServiceCore {
     private static final String TAG = AppServiceCore.class.getSimpleName();
@@ -38,11 +42,33 @@ class AppServiceCore {
             //String visitorInfoCookie = RetrofitHelper.getCookie(response, AppConstants.VISITOR_INFO_COOKIE);
             //String visitorPrivacyCookie = RetrofitHelper.getCookie(response, AppConstants.VISITOR_PRIVACY_COOKIE);
             //getData().setVisitorCookie(Helpers.join("; ", visitorInfoCookie, visitorPrivacyCookie));
-            getData().setVisitorCookie(RetrofitHelper.getCookies(response));
+            // The response doesn't repeat the cookies it has already accepted (e.g. VISITOR_INFO1_LIVE).
+            // Keep them, otherwise the anonymous visitor is replaced with a new one on the next request.
+            getData().setVisitorCookie(mergeCookies(visitorCookie, RetrofitHelper.getCookies(response)));
             result = response.body();
         }
 
         return result;
+    }
+
+    private static String mergeCookies(String oldCookies, String newCookies) {
+        if (oldCookies == null || newCookies == null) {
+            return newCookies != null ? newCookies : oldCookies;
+        }
+
+        Map<String, String> result = new LinkedHashMap<>();
+
+        for (String cookies : new String[] {oldCookies, newCookies}) {
+            for (String cookie : cookies.split(";")) {
+                String trimmed = cookie.trim();
+
+                if (!trimmed.isEmpty()) {
+                    result.put(trimmed.split("=", 2)[0], trimmed);
+                }
+            }
+        }
+
+        return Helpers.join("; ", result.values().toArray(new CharSequence[0]));
     }
 
     public PlayerDataExtractor getPlayerDataExtractor() {

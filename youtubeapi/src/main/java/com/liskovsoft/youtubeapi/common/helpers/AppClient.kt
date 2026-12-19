@@ -24,22 +24,41 @@ private const val POST_DATA_BROWSER = "\"browserName\":\"%s\",\"browserVersion\"
 private const val CLIENT_SCREEN_WATCH = "WATCH" // won't play 18+ restricted videos
 private const val CLIENT_SCREEN_EMBED = "EMBED" // no 18+ restriction but not all video embeddable, and no descriptions
 
+private fun getPostData(client: CLIENT): String? =
+    when (client) {
+        CLIENTS.ANDROID, CLIENTS.ANDROID_VR -> Helpers.format(POST_DATA_ANDROID_SDK, client.SDK_VERSION) +
+                Helpers.format(POST_DATA_ANDROID_OS, client.OS_VERSION) +
+                Helpers.format(POST_DATA_ANDROID_MODEL, client.DEVICE_MODEL, client.DEVICE_MAKE)
+        CLIENTS.IOS, CLIENTS.VISIONOS -> Helpers.format(POST_DATA_IOS_MODEL, client.DEVICE_MODEL, client.OS_VERSION)
+        else -> null
+    }
+
+private fun getPostDataBrowse(client: CLIENT): String? =
+    when (client) {
+        CLIENTS.TV, CLIENTS.TV_EMBEDDED, CLIENTS.TV_SIMPLY, CLIENTS.TV_KIDS, CLIENTS.TV_SAMSUNG -> POST_DATA_BROWSE_TV
+        else -> null
+    }
+
 /**
  * https://github.com/gamer191/yt-dlp/blob/3ad3676e585d144c16a2c5945eb6e422fb918d44/yt_dlp/extractor/youtube/_base.py#L41
  */
 internal enum class AppClient(
-    client: CLIENT, val clientScreen: String = CLIENT_SCREEN_WATCH, val params: String? = null, val postData: String? = null, val postDataBrowse: String? = null
+    client: CLIENT,
+    val clientScreen: String = CLIENT_SCREEN_WATCH,
+    val params: String? = null,
+    val postData: String? = getPostData(client),
+    val postDataBrowse: String? = getPostDataBrowse(client)
 ): MediaItemFormatInfo.ClientInfo {
     // Doesn't support 8AEB2AMB param if X-Goog-Pageid is set!
-    TV(CLIENTS.TV, postDataBrowse = POST_DATA_BROWSE_TV),
+    TV(CLIENTS.TV),
     TV_LEGACY(TV, postDataBrowse = POST_DATA_BROWSE_TV_LEGACY),
-    TV_EMBED(CLIENTS.TV_EMBEDDED, clientScreen = CLIENT_SCREEN_EMBED, postDataBrowse = POST_DATA_BROWSE_TV),
+    TV_EMBED(CLIENTS.TV_EMBEDDED, clientScreen = CLIENT_SCREEN_EMBED),
     // Can't use authorization
-    TV_SIMPLY(CLIENTS.TV_SIMPLY, postDataBrowse = POST_DATA_BROWSE_TV),
+    TV_SIMPLY(CLIENTS.TV_SIMPLY),
     // NOTE: TV KIDS not exists anymore. It has been merged with TV client!
-    TV_KIDS(CLIENTS.TV_KIDS, postDataBrowse = POST_DATA_BROWSE_TV),
+    TV_KIDS(CLIENTS.TV_KIDS),
     TV_DOWNGRADED(TV, clientVersion = CLIENTS.TV_DOWNGRADED.VERSION, userAgent = CLIENTS.TV_DOWNGRADED.USER_AGENT),
-    TV_SAMSUNG(CLIENTS.TV_SAMSUNG, postDataBrowse = POST_DATA_BROWSE_TV),
+    TV_SAMSUNG(CLIENTS.TV_SAMSUNG),
     // 8AEB2AMB - web client premium formats?
     WEB(CLIENTS.WEB),
     // Use WEB_EMBEDDED_PLAYER instead of WEB. Some videos have 403 error on WEB.
@@ -50,14 +69,12 @@ internal enum class AppClient(
     WEB_SAFARI(CLIENTS.WEB_SAFARI),
     WEB_DUMMY(WEB), // used for metadata fetching like available translation languages
     MWEB(CLIENTS.MWEB),
-    ANDROID(CLIENTS.ANDROID, postData = String.format(POST_DATA_ANDROID_SDK, CLIENTS.ANDROID.SDK_VERSION) + String.format(POST_DATA_ANDROID_OS, CLIENTS.ANDROID.OS_VERSION)),
-    ANDROID_SDK_LESS(baseClient = ANDROID, postData = String.format(POST_DATA_ANDROID_OS, CLIENTS.ANDROID.OS_VERSION)),
+    ANDROID(CLIENTS.ANDROID),
+    ANDROID_SDK_LESS(ANDROID, postData = String.format(POST_DATA_ANDROID_OS, CLIENTS.ANDROID.OS_VERSION)),
     ANDROID_REEL(ANDROID),
-    ANDROID_VR(CLIENTS.ANDROID_VR, postData = String.format(POST_DATA_ANDROID_SDK, CLIENTS.ANDROID_VR.SDK_VERSION)
-                + String.format(POST_DATA_ANDROID_OS, CLIENTS.ANDROID_VR.OS_VERSION)
-                + String.format(POST_DATA_ANDROID_MODEL, CLIENTS.ANDROID_VR.DEVICE_MODEL, CLIENTS.ANDROID_VR.DEVICE_MAKE)),
-    IOS(CLIENTS.IOS, postData = String.format(POST_DATA_IOS_MODEL, CLIENTS.IOS.DEVICE_MODEL, CLIENTS.IOS.OS_VERSION)),
-    VISIONOS(CLIENTS.VISIONOS, postData = String.format(POST_DATA_IOS_MODEL, CLIENTS.VISIONOS.DEVICE_MODEL, CLIENTS.VISIONOS.OS_VERSION)),
+    ANDROID_VR(CLIENTS.ANDROID_VR),
+    IOS(CLIENTS.IOS),
+    VISIONOS(CLIENTS.VISIONOS),
     INITIAL(WEB),
     GEO(WEB);
 

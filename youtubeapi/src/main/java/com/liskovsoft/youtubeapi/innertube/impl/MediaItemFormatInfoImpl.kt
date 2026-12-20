@@ -17,9 +17,11 @@ import com.liskovsoft.youtubeapi.formatbuilders.mpdbuilder.YouTubeMPDBuilder
 import com.liskovsoft.youtubeapi.formatbuilders.storyboard.YouTubeStoryParser
 import com.liskovsoft.youtubeapi.innertube.models.PlayerResult
 import com.liskovsoft.youtubeapi.innertube.utils.getAdaptiveFormats
+import com.liskovsoft.youtubeapi.innertube.utils.getDubTranscripts
 import com.liskovsoft.youtubeapi.innertube.utils.getLegacyFormats
 import com.liskovsoft.youtubeapi.innertube.utils.getLoudnessDb
 import com.liskovsoft.youtubeapi.innertube.utils.getMergeCaptionTracks
+import com.liskovsoft.youtubeapi.innertube.utils.getOriginalCaptionTracks
 import com.liskovsoft.youtubeapi.innertube.utils.getPaidContentText
 import com.liskovsoft.youtubeapi.innertube.utils.getPlayabilityDescription
 import com.liskovsoft.youtubeapi.innertube.utils.getPlayabilityReason
@@ -75,7 +77,13 @@ internal data class MediaItemFormatInfoImpl(private val playerResult: PlayerResu
         playerResult.getLegacyFormats()?.map { MediaFormatImpl(it) }
     }
     private val _subtitles by lazy {
-        playerResult.getMergeCaptionTracks()?.map { MediaSubtitleImpl(it, poToken, clientInfo) }
+        val (original, originalAuto) = playerResult.getOriginalCaptionTracks()
+        val dubTranscripts = playerResult.getDubTranscripts()
+        // The very tracks: the translations are tracks of their own (see getMergeCaptionTracks)
+        playerResult.getMergeCaptionTracks()?.map { track ->
+            MediaSubtitleImpl(track, poToken, clientInfo, track === original, track === originalAuto,
+                dubTranscripts.any { it === track })
+        }
     }
     private val _hlsManifestUrl by lazy { playerResult.streamingData?.hlsManifestUrl }
     private val _dashManifestUrl by lazy { playerResult.streamingData?.dashManifestUrl }

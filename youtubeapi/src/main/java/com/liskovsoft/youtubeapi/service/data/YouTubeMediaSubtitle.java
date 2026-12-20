@@ -12,6 +12,9 @@ public class YouTubeMediaSubtitle implements MediaSubtitle {
     private String mType;
     private String mMimeType;
     private String mCodecs;
+    private boolean mIsOriginal;
+    private boolean mIsOriginalAuto;
+    private boolean mIsAutoDub;
 
     public static MediaSubtitle from(CaptionTrack track) {
         YouTubeMediaSubtitle subtitle = new YouTubeMediaSubtitle();
@@ -24,6 +27,10 @@ public class YouTubeMediaSubtitle implements MediaSubtitle {
         subtitle.mType = track.getType();
         subtitle.mMimeType = track.getMimeType();
         subtitle.mCodecs = track.getCodecs();
+        subtitle.mIsOriginal = track.isOriginal();
+        subtitle.mIsOriginalAuto = track.isOriginalAuto();
+        // Of the track's own URL: a translation has none (see TranslatedCaptionTrack#getBaseUrl)
+        subtitle.mIsAutoDub = track.isDubTranscript();
 
         return subtitle;
     }
@@ -66,5 +73,20 @@ public class YouTubeMediaSubtitle implements MediaSubtitle {
     @Override
     public String getType() {
         return mType;
+    }
+
+    @Override
+    public boolean isOriginal() {
+        return mIsOriginal;
+    }
+
+    @Override
+    public boolean isOriginalAuto() {
+        return mIsOriginalAuto;
+    }
+
+    @Override
+    public boolean isAutoDub() {
+        return mIsAutoDub;
     }
 }

@@ -352,32 +352,6 @@ public class YouTubeMPDBuilder implements MPDBuilder {
         attribute("", "schemeIdUri", "urn:mpeg:DASH:role:2011");
         attribute("", "value", "subtitle");
         endTag("", "Role");
-
-        // In the language the video was made in: the player's track takes the main role (C.ROLE_FLAG_MAIN, see MediaSubtitle#isOriginal).
-        // An Accessibility, not a Role: a main Role also makes the track a default one, and ExoPlayer shows that by itself when the
-        // app selects none (subtitles off).
-        if (sub.isOriginal()) {
-            startTag("", "Accessibility");
-            attribute("", "schemeIdUri", "urn:mpeg:DASH:role:2011");
-            attribute("", "value", "main");
-            endTag("", "Accessibility");
-        }
-
-        // The same, for the auto-generated subtitles: the alternate role (C.ROLE_FLAG_ALTERNATE, see MediaSubtitle#isOriginalAuto)
-        if (sub.isOriginalAuto()) {
-            startTag("", "Accessibility");
-            attribute("", "schemeIdUri", "urn:mpeg:DASH:role:2011");
-            attribute("", "value", "alternate");
-            endTag("", "Accessibility");
-        }
-
-        // An auto-dub's transcript: the dub role (C.ROLE_FLAG_DUB, see MediaSubtitle#isAutoDub)
-        if (sub.isAutoDub()) {
-            startTag("", "Accessibility");
-            attribute("", "schemeIdUri", "urn:mpeg:DASH:role:2011");
-            attribute("", "value", "dub");
-            endTag("", "Accessibility");
-        }
     }
 
     private void writeMediaListEpilogue() {

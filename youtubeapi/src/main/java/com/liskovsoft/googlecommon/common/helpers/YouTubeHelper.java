@@ -345,38 +345,4 @@ public final class YouTubeHelper {
     public static String extractLang(@NonNull String audioTrackId) {
         return splitToLangAndId(audioTrackId)[0];
     }
-
-    /**
-     * The language of a video's original audio track, e.g. "ru" of "ru.4" (see {@link #getSabrLanguage}). Null for a dub's, an audio
-     * description's, or an id without its kind.
-     */
-    @Nullable
-    public static String getOriginalAudioLang(@Nullable String audioTrackId) {
-        if (audioTrackId == null) {
-            return null;
-        }
-
-        String[] langAndId = splitToLangAndId(audioTrackId);
-
-        return langAndId.length == 2 && "4".equals(langAndId[1]) ? langAndId[0] : null;
-    }
-
-    /**
-     * Whether two language codes are of one language, whatever their regions or scripts: "en" and "en-GB", "pt-BR" and "pt"
-     */
-    public static boolean isSameLanguage(@Nullable String languageCode1, @Nullable String languageCode2) {
-        if (languageCode1 == null || languageCode2 == null) {
-            return false;
-        }
-
-        return toPrimaryLanguage(languageCode1).equalsIgnoreCase(toPrimaryLanguage(languageCode2));
-    }
-
-    /**
-     * "en" of "en-GB" or "en_GB"
-     */
-    @NonNull
-    private static String toPrimaryLanguage(@NonNull String languageCode) {
-        return languageCode.split("[-_]")[0];
-    }
 }

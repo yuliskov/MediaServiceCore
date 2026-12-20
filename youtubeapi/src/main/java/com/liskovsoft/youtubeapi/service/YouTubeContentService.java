@@ -39,6 +39,7 @@ import java.util.List;
 
 class YouTubeContentService implements ContentService {
     private static final String TAG = YouTubeContentService.class.getSimpleName();
+    private static final int MAX_SECTION_LIST_PAGES = 50;
     private static YouTubeContentService sInstance;
 
     private YouTubeContentService() {
@@ -100,17 +101,6 @@ class YouTubeContentService implements ContentService {
         checkSigned();
 
         MediaGroup subscriptions = getBrowseService2().getSubscriptions();
-
-        // TEMP fix. Subs not fully populated.
-        //if (subscriptions != null && subscriptions.getMediaItems() != null && subscriptions.getMediaItems().size() <= 5) {
-        //    MediaGroup continuation = continueGroup(subscriptions);
-        //    if (continuation == null || continuation.getMediaItems() == null || continuation.getMediaItems().isEmpty()) {
-        //        if (getMediaServiceData() != null && !getMediaServiceData().isLegacyUIEnabled()) {
-        //            getMediaServiceData().setLegacyUIEnabled(true);
-        //            return getBrowseService2().getSubscriptions();
-        //        }
-        //    }
-        //}
 
         return subscriptions;
     }
@@ -335,7 +325,13 @@ class YouTubeContentService implements ContentService {
 
     @Override
     public Observable<MediaGroup> getMyVideosObserve() {
-        return RxHelper.fromCallable(getBrowseService2()::getMyVideos);
+        return RxHelper.fromCallable(this::getMyVideos);
+    }
+
+    private MediaGroup getMyVideos() {
+        checkSigned();
+
+        return getBrowseService2().getMyVideos();
     }
 
     @Override
@@ -446,12 +442,32 @@ class YouTubeContentService implements ContentService {
         List<MediaGroup> groups = groupsAndKey.getFirst();
         String nextKey = groupsAndKey.getSecond();
 
-        while (groups != null && !groups.isEmpty()) {
+        String firstTitle = getFirstTitle(groups);
+        boolean titleChanged = false;
+
+        // The Home feed is endless: after the last page the continuation key points to the beginning of a refreshed feed.
+        // Without a stop condition rows are added until the heap is full.
+        for (int page = 0; page < MAX_SECTION_LIST_PAGES && groups != null && !groups.isEmpty() && !emitter.isDisposed(); page++) {
+            boolean sameTitle = Helpers.equals(firstTitle, getFirstTitle(groups));
+
+            if (firstTitle != null && sameTitle && titleChanged) {
+                Log.d(TAG, "emitGroupsPartial: the feed has started over. Pages loaded: %s", page);
+                break;
+            }
+
+            titleChanged |= !sameTitle;
+
             emitGroupsPartial(emitter, groups);
             groupsAndKey = getBrowseService2().continueSectionList(nextKey, groups.get(0).getType());
             groups = groupsAndKey != null ? groupsAndKey.getFirst() : null;
             nextKey = groupsAndKey != null ? groupsAndKey.getSecond() : null;
         }
+    }
+
+    @Nullable
+    private static String getFirstTitle(List<MediaGroup> groups) {
+        MediaGroup firstGroup = groups != null && !groups.isEmpty() ? groups.get(0) : null;
+        return firstGroup != null ? firstGroup.getTitle() : null;
     }
 
     private void emitGroups(ObservableEmitter<List<MediaGroup>> emitter, List<MediaGroup> groups) {

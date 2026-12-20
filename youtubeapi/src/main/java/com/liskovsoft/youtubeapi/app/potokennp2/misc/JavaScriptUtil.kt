@@ -186,6 +186,13 @@ private fun quoteJson(value: String): String =
  */
 internal fun parseIntegrityTokenData(rawIntegrityTokenData: String): Pair<String, Long> {
     val integrityTokenData = JsonParser.array().from(rawIntegrityTokenData)
+
+    // Always [token, ttl, threshold] (e.g. [token, 43200, 100]). Anything else: BotGuard made the token wrong (e.g. [null, ttl, threshold,
+    // pot]), which threw a NullPointerException here.
+    if (integrityTokenData.size != 3 || !integrityTokenData.isString(0) || !integrityTokenData.isNumber(1)) {
+        throw PoTokenException("GenerateIT: the token was made wrong (${integrityTokenData.size} elements)")
+    }
+
     return base64ToU8(integrityTokenData.getString(0)) to integrityTokenData.getLong(1)
 }
 

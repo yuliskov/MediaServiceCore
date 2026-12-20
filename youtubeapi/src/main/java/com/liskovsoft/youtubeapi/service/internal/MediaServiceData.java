@@ -14,16 +14,13 @@ import com.liskovsoft.sharedutils.rx.RxHelper;
 import com.liskovsoft.youtubeapi.app.PoTokenGate;
 import com.liskovsoft.youtubeapi.app.models.cached.AppInfoCached;
 import com.liskovsoft.youtubeapi.app.models.cached.ClientDataCached;
-import com.liskovsoft.youtubeapi.app.models.cached.PlayerDataCached;
-import com.liskovsoft.youtubeapi.app.playerdata.NSigData;
 import com.liskovsoft.youtubeapi.app.playerdata.PlayerExtractorCache;
 import com.liskovsoft.youtubeapi.app.potokencloud.PoTokenResponse;
-import com.liskovsoft.youtubeapi.service.YouTubeMediaItemService;
+import com.liskovsoft.youtubeapi.lounge.models.bind.ScreenIdV2;
 
 import java.util.UUID;
 
 import io.reactivex.disposables.Disposable;
-import kotlin.Triple;
 
 public class MediaServiceData {
     private static final String TAG = MediaServiceData.class.getSimpleName();
@@ -52,10 +49,10 @@ public class MediaServiceData {
             | CONTENT_SHORTS_SUBSCRIPTIONS | CONTENT_SHORTS_HISTORY | CONTENT_SHORTS_TRENDING
             | CONTENT_SHORTS_CHANNEL | CONTENT_SHORTS_NEWS;
     private static MediaServiceData sInstance;
-    private String mScreenId;
+    private ScreenIdV2 mScreenId;
     private String mDeviceId;
     private String mOldAppVersion;
-    private int mVideoInfoType;
+    private int mClientType;
     private String mVisitorCookie;
     private int mEnabledFormats;
     private int mHiddenContent;
@@ -65,13 +62,14 @@ public class MediaServiceData {
     private PoTokenResponse mPoToken;
     private AppInfoCached mAppInfo;
     private AppInfoCached mFailedAppInfo;
-    private PlayerDataCached mPlayerData;
     private PlayerExtractorCache mPlayerExtractorCache;
+    private PlayerExtractorCache mTclPlayerExtractorCache;
     private ClientDataCached mClientData;
-    private NSigData mNSigData;
-    private NSigData mSigData;
     private boolean mIsMoreSubtitlesUnlocked;
     private boolean mIsLegacyUIEnabled;
+    private boolean mIsSabrLiveEnabled;
+    private String mKeptAuthHeader;
+    private String mKeptTvPoToken;
 
     private static class MediaServiceCache extends SharedPreferencesBase {
         private static final String PREF_NAME = MediaServiceCache.class.getSimpleName();
@@ -94,7 +92,7 @@ public class MediaServiceData {
         if (Helpers.isJUnitTest()) {
             Log.d(TAG, "JUnit test is running. Skipping data restore...");
             mEnabledFormats = FORMATS_ALL; // Debug
-            mVideoInfoType = -1; // Required for testing
+            mClientType = -1; // Required for testing
             return;
         }
 
@@ -117,11 +115,11 @@ public class MediaServiceData {
         return sInstance;
     }
 
-    public String getScreenId() {
+    public ScreenIdV2 getScreenId() {
         return mScreenId;
     }
 
-    public void setScreenId(String screenId) {
+    public void setScreenId(ScreenIdV2 screenId) {
         mScreenId = screenId;
         persistData();
     }
@@ -143,23 +141,12 @@ public class MediaServiceData {
         persistData();
     }
     
-    public int getVideoInfoType() {
-        return mVideoInfoType;
+    public int getClientType() {
+        return mClientType;
     }
 
-    public void setVideoInfoType(int videoInfoType) {
-        mVideoInfoType = videoInfoType;
-        persistData();
-    }
-
-    public Triple<NSigData, NSigData, PlayerDataCached> getPlayerExtractorData() {
-        return new Triple<>(mNSigData, mSigData, mPlayerData);
-    }
-
-    public void setPlayerExtractorData(NSigData nSigData, NSigData sigData, PlayerDataCached playerData) {
-        mNSigData = nSigData;
-        mSigData = sigData;
-        mPlayerData = playerData;
+    public void setClientType(int clientType) {
+        mClientType = clientType;
         persistData();
     }
 
@@ -170,6 +157,16 @@ public class MediaServiceData {
 
     public void setPlayerExtractorCache(PlayerExtractorCache playerCache) {
         mPlayerExtractorCache = playerCache;
+        persistData();
+    }
+
+    @Nullable
+    public PlayerExtractorCache getTclPlayerExtractorCache() {
+        return mTclPlayerExtractorCache;
+    }
+
+    public void setTclPlayerExtractorCache(PlayerExtractorCache playerCache) {
+        mTclPlayerExtractorCache = playerCache;
         persistData();
     }
 
@@ -199,7 +196,7 @@ public class MediaServiceData {
 
         persistData();
 
-        YouTubeMediaItemService.instance().invalidateCache(); // Remove current cached video
+        FormatInfoWrapper.invalidateCache();
     }
 
     public boolean isContentHidden(int content) {
@@ -272,11 +269,11 @@ public class MediaServiceData {
         mIsMoreSubtitlesUnlocked = unlock;
         persistData();
 
-        YouTubeMediaItemService.instance().invalidateCache(); // Remove current cached video
+        FormatInfoWrapper.invalidateCache();
     }
 
     public boolean isPotSupported() {
-        return PoTokenGate.isWebPotSupported();
+        return PoTokenGate.isPotSupported();
     }
 
     public boolean isLegacyUIEnabled() {
@@ -289,6 +286,41 @@ public class MediaServiceData {
         persistData();
     }
 
+    public boolean isSabrLiveEnabled() {
+        return mIsSabrLiveEnabled;
+    }
+
+    public void setSabrLiveEnabled(boolean enable) {
+        mIsSabrLiveEnabled = enable;
+        persistData();
+    }
+
+    /**
+     * The authorization header a run made, for the next one (see KeptTokens)
+     */
+    public String getKeptAuthHeader() {
+        return mKeptAuthHeader;
+    }
+
+    public void setKeptAuthHeader(String keptAuthHeader) {
+        mKeptAuthHeader = keptAuthHeader;
+
+        persistData();
+    }
+
+    /**
+     * The TV client's poToken a run made, for the next one (see KeptTokens)
+     */
+    public String getKeptTvPoToken() {
+        return mKeptTvPoToken;
+    }
+
+    public void setKeptTvPoToken(String keptTvPoToken) {
+        mKeptTvPoToken = keptTvPoToken;
+
+        persistData();
+    }
+
     private void restoreData() {
         String data = mGlobalPrefs.getMediaServiceData();
 
@@ -297,18 +329,18 @@ public class MediaServiceData {
         String appVersion = AppInfoHelpers.getAppVersionName(mGlobalPrefs.getContext());
 
         // null for ScreenItem
-        mScreenId = Helpers.parseStr(split, 1);
+        mScreenId = Helpers.parseItem(split, 1, ScreenIdV2::fromString);
         mDeviceId = Helpers.parseStr(split, 2);
         //String lastPlayerUrl = AppConstants.playerUrls.get(0); // fallback url for nfunc extractor
         mOldAppVersion = Helpers.parseStr(split, 3);
-        mVideoInfoType = Helpers.parseInt(split, 4, -1);
+        mClientType = Helpers.parseInt(split, 4, -1);
         //mSkipAuth = Helpers.parseBoolean(split, 5);
         // entries here moved to the cache
         mEnabledFormats = Helpers.parseInt(split, 11, FORMATS_ADAPTIVE);
         // null
         mPoToken = Helpers.parseItem(split, 14, PoTokenResponse::fromString);
         mAppInfo = Helpers.parseItem(split, 15, AppInfoCached::fromString);
-        mPlayerData = Helpers.parseItem(split, 16, PlayerDataCached::fromString);
+        //mPlayerData = Helpers.parseItem(split, 16, PlayerDataCached::fromString);
         mClientData = Helpers.parseItem(split, 17, ClientDataCached::fromString);
         mHiddenContent = Helpers.parseInt(split, 18,
                 CONTENT_SHORTS_SUBSCRIPTIONS | CONTENT_SHORTS_HISTORY | CONTENT_SHORTS_NEWS | CONTENT_UPCOMING_HOME);
@@ -318,6 +350,9 @@ public class MediaServiceData {
         //mIsLegacyUIEnabled = Helpers.parseBoolean(split, 23);
         mFailedAppInfo = Helpers.parseItem(split, 24, AppInfoCached::fromString);
         mIsLegacyUIEnabled = Helpers.parseBoolean(split, 25);
+        mIsSabrLiveEnabled = Helpers.parseBoolean(split, 26);
+        mKeptAuthHeader = Helpers.parseStr(split, 27);
+        mKeptTvPoToken = Helpers.parseStr(split, 28);
 
         boolean isAppUpdated = mOldAppVersion != null && !Helpers.equals(mOldAppVersion, appVersion);
 
@@ -332,11 +367,9 @@ public class MediaServiceData {
         String cache = mCachedPrefs.getMediaServiceCache();
 
         String[] split = Helpers.splitData(cache);
-
-        mNSigData = Helpers.parseItem(split, 8, NSigData::fromString);
-        mSigData = Helpers.parseItem(split, 9, NSigData::fromString);
-        //mPlayerExtractorVersion = Helpers.parseStr(split, 10);
+        
         mPlayerExtractorCache = Helpers.parseItem(split, 11, PlayerExtractorCache::fromString);
+        mTclPlayerExtractorCache = Helpers.parseItem(split, 12, PlayerExtractorCache::fromString);
     }
 
     private void persistDataInt() {
@@ -346,10 +379,11 @@ public class MediaServiceData {
 
         mGlobalPrefs.setMediaServiceData(
                 Helpers.mergeData(null, mScreenId, mDeviceId, mOldAppVersion,
-                        mVideoInfoType, null, null, null, null, null,
+                        mClientType, null, null, null, null, null,
                         null, mEnabledFormats, null, null, mPoToken, mAppInfo,
-                        mPlayerData, mClientData, mHiddenContent, mIsMoreSubtitlesUnlocked,
-                        null, mVisitorCookie, null, null, mFailedAppInfo, mIsLegacyUIEnabled));
+                        null, mClientData, mHiddenContent, mIsMoreSubtitlesUnlocked,
+                        null, mVisitorCookie, null, null, mFailedAppInfo, mIsLegacyUIEnabled,
+                        mIsSabrLiveEnabled, mKeptAuthHeader, mKeptTvPoToken));
     }
 
     private void persistCachedDataInt() {
@@ -359,7 +393,7 @@ public class MediaServiceData {
 
         mCachedPrefs.setMediaServiceCache(
                 Helpers.mergeData(null, null, null, null, null, null,
-                        null, null, mNSigData, mSigData, null, mPlayerExtractorCache));
+                        null, null, null, null, null, mPlayerExtractorCache, mTclPlayerExtractorCache));
     }
 
     public void persistNow() {
@@ -376,7 +410,7 @@ public class MediaServiceData {
     }
 
     private void resetSensitiveData() {
-        mVideoInfoType = -1;
+        mClientType = -1;
         mFailedAppInfo = null;
     }
 }

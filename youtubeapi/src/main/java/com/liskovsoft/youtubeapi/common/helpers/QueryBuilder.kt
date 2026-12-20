@@ -28,6 +28,8 @@ internal class QueryBuilder(private val client: AppClient) {
     private var panelId: String? = null
     private var params: String? = null
     private var poToken: String? = null
+    private var livingRoomPoTokenId: String? = null
+    private var reloadPlaybackToken: String? = null
     private var signatureTimestamp: Int? = null
     private var isGeoFixEnabled: Boolean = false
 
@@ -41,6 +43,8 @@ internal class QueryBuilder(private val client: AppClient) {
     fun setPlaylistId(playlistId: String?) = apply { this.playlistId = playlistId }
     fun setPlaylistIndex(playlistIndex: Int?) = apply { this.playlistIndex = playlistIndex }
     fun setPoToken(poToken: String?) = apply { this.poToken = poToken }
+    fun setLivingRoomPoTokenId(poTokenId: String?) = apply { livingRoomPoTokenId = poTokenId }
+    fun setReloadPlaybackToken(token: String?) = apply { reloadPlaybackToken = token }
     fun setClientPlaybackNonce(cpn: String?) = apply { this.cpn = cpn }
     fun setSignatureTimestamp(timestamp: Int?) = apply { signatureTimestamp = timestamp }
     fun setClickTrackingParams(params: String?) = apply { clickTrackingParams = params }
@@ -70,18 +74,15 @@ internal class QueryBuilder(private val client: AppClient) {
 
         if (playerDataCheck()) {
             if (cpn == null)
-                cpn = appService.clientPlaybackNonce // get it somewhere else?
+                cpn = appService.getClientPlaybackNonce(client) // get it somewhere else?
 
             // Newer TV -tcl player variants use 8 digits timestamp, usually with 001 suffix, and dedicated nParam/nSig generation.
             // E.g. web: 20522 vs tv: 20522001
             // NOTE: wrong timestamp format yield 'page should be reloaded' error (this happens on the TV variant at least)
-            //if (signatureTimestamp == null || signatureTimestamp == -1)
-            //    signatureTimestamp = Helpers.parseInt(appService.signatureTimestamp?.let {
-            //        if (client.isTVClient && it.length == 5) it + "001" else it
-            //    }) // get it somewhere else?
             // NOTE: downgraded UAs use the same timestamp format for WEB and TV
             if (signatureTimestamp == null || signatureTimestamp == -1)
-                signatureTimestamp = Helpers.parseInt(appService.signatureTimestamp) // get it somewhere else?
+                signatureTimestamp = if (client == AppClient.WEB_DUMMY) 20522 // bypass data extractor creation to save some time
+                    else Helpers.parseInt(appService.getSignatureTimestamp(client)) // get it somewhere else?
         }
 
         val json = """
@@ -123,6 +124,9 @@ internal class QueryBuilder(private val client: AppClient) {
             """
             else ""
         val postVars = client.postData ?: ""
+        val tvAppInfo = if (type == PostDataType.Player)
+                livingRoomPoTokenId?.let { """ "tvAppInfo": { "livingRoomPoTokenId": "$it" }, """ } ?: ""
+            else ""
         val postBrowseVars = if (requireNotNull(type) == PostDataType.Browse)
                 client.postDataBrowse ?: ""
             else ""
@@ -137,6 +141,7 @@ internal class QueryBuilder(private val client: AppClient) {
                 $clientVars
                 $browserVars
                 $postVars
+                $tvAppInfo
                 $postBrowseVars
                 $regionVars
                 $visitorVar
@@ -298,7 +303,8 @@ internal class QueryBuilder(private val client: AppClient) {
                     "devicePlaybackCapabilities": {
                         "supportsVp9Encoding": true,
                         "supportXhr": ${!client.isTVClient}
-                    }
+                    },
+                    ${createReloadPlaybackChunk()}
                 },
             """
         } ?: ""
@@ -324,6 +330,22 @@ internal class QueryBuilder(private val client: AppClient) {
                 """
             } ?: ""
         else ""
+    }
+
+    /**
+     * Token from SABR ReloadPlayerResponse (reload_playback_params).
+     * Without it the SABR server keeps answering with ReloadPlayerResponse and no media.
+     */
+    private fun createReloadPlaybackChunk(): String {
+        return reloadPlaybackToken?.let {
+            """
+                "reloadPlaybackContext": {
+                    "reloadPlaybackParams": {
+                        "token": "$it"
+                    }
+                },
+            """
+        } ?: ""
     }
 
     private fun playerDataCheck() = videoId != null && type == PostDataType.Player

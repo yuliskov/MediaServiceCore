@@ -129,7 +129,8 @@ internal data class ButtonContentWrapper(
     val toggleButtonRenderer: ToggleButtonRenderer?,
     val buttonRenderer: ButtonRenderer?,
     val musicPlayButtonRenderer: MusicPlayButtonRenderer?,
-    val likeButtonRenderer: LikeButtonRenderer?
+    val likeButtonRenderer: LikeButtonRenderer?,
+    val subscribeButtonRenderer: SubscribeButtonRenderer?
 )
 
 internal data class ButtonRenderer(
@@ -474,7 +475,8 @@ internal data class LockupItem(
     val contentImage: ContentImage?, // thumbnail
     val metadata: MetadataItem?, // title, subtitle, channelId
     val rendererContext: RendererContext?, // videoId
-    val contentId: String?
+    val contentId: String?,
+    val contentType: String?
 ) {
     data class ContentImage(
         val thumbnailViewModel: ThumbnailViewModel?,
@@ -626,7 +628,8 @@ internal data class ThumbnailOverlayItem(
 ) {
     data class ThumbnailOverlayTimeStatusRenderer(
         val text: TextItem?,
-        val style: String?
+        val style: String?,
+        val icon: IconItem?
     )
 
     data class ThumbnailOverlayResumePlaybackRenderer(

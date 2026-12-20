@@ -1,5 +1,6 @@
 package com.liskovsoft.youtubeapi.service.data;
 
+import com.liskovsoft.mediaserviceinterfaces.data.EndScreenItem;
 import com.liskovsoft.mediaserviceinterfaces.data.MediaFormat;
 import com.liskovsoft.mediaserviceinterfaces.data.MediaItemFormatInfo;
 import com.liskovsoft.mediaserviceinterfaces.data.MediaItemStoryboard;
@@ -14,7 +15,9 @@ import com.liskovsoft.youtubeapi.formatbuilders.hlsbuilder.YouTubeUrlListBuilder
 import com.liskovsoft.youtubeapi.formatbuilders.mpdbuilder.YouTubeMPDBuilder;
 import com.liskovsoft.youtubeapi.formatbuilders.storyboard.YouTubeStoryParser;
 import com.liskovsoft.youtubeapi.formatbuilders.storyboard.YouTubeStoryParser.Storyboard;
+import com.liskovsoft.youtubeapi.service.internal.MediaServiceData;
 import com.liskovsoft.youtubeapi.videoinfo.models.CaptionTrack;
+import com.liskovsoft.youtubeapi.videoinfo.models.EndScreenElement;
 import com.liskovsoft.youtubeapi.videoinfo.models.VideoDetails;
 import com.liskovsoft.youtubeapi.videoinfo.models.VideoInfo;
 import com.liskovsoft.youtubeapi.videoinfo.models.formats.AdaptiveVideoFormat;
@@ -23,7 +26,9 @@ import io.reactivex.Observable;
 
 import java.io.InputStream;
 import java.util.ArrayList;
+import java.util.Arrays;
 import java.util.List;
+import java.util.regex.Matcher;
 import java.util.regex.Pattern;
 
 public class YouTubeMediaItemFormatInfo implements MediaItemFormatInfo {
@@ -37,6 +42,7 @@ public class YouTubeMediaItemFormatInfo implements MediaItemFormatInfo {
     private String mChannelId;
     private boolean mIsLive;
     private boolean mIsLiveContent;
+    private boolean mIsLiveDvrEnabled;
     private boolean mIsLowLatencyLiveStream;
     private boolean mIsStreamSeekable;
     private List<MediaFormat> mAdaptiveFormats;
@@ -49,11 +55,12 @@ public class YouTubeMediaItemFormatInfo implements MediaItemFormatInfo {
     private String mOfParam; // used in tracking
     private String mStoryboardSpec;
     private boolean mIsUnplayable;
-    private String mPlayabilityStatus;
+    private String mPlayabilityReason;
     private String mStartTimestamp;
     private String mUploadDate;
     private long mStartTimeMs;
     private int mStartSegmentNum;
+    private long mStartSegmentTimeUs = -1;
     private int mSegmentDurationUs;
     private boolean mHasExtendedHlsFormats;
     private float mLoudnessDb;
@@ -62,6 +69,7 @@ public class YouTubeMediaItemFormatInfo implements MediaItemFormatInfo {
     private boolean mIsSynced;
     private boolean mIsUnknownError;
     private String mPaidContentText;
+    private List<EndScreenItem> mEndScreen;
     private String mClickTrackingParams;
     private String mVideoPlaybackUstreamerConfig;
     private String mServerAbrStreamingUrl;
@@ -70,6 +78,15 @@ public class YouTubeMediaItemFormatInfo implements MediaItemFormatInfo {
     private AppClient mClient;
     private static final Pattern durationPattern1 = Pattern.compile("dur=([^&]*)");
     private static final Pattern durationPattern2 = Pattern.compile("/dur/([^/]*)");
+    /**
+     * Of a stream URL, as a parameter (a format's, SABR's) or in its path (a manifest's): when it stops working, and when it was made
+     */
+    private static final Pattern EXPIRE_PATTERN = Pattern.compile("[?&/]expire[=/](\\d+)");
+    private static final Pattern MADE_PATTERN = Pattern.compile("[?&/]met[=/](\\d+)");
+    /**
+     * On this device's clock: its streams' lifetime counts from here (see #getStreamsExpireTimeMs)
+     */
+    private final long mCreatedTimeMs = System.currentTimeMillis();
 
     private YouTubeMediaItemFormatInfo() {
         
@@ -112,6 +129,7 @@ public class YouTubeMediaItemFormatInfo implements MediaItemFormatInfo {
             formatInfo.mAuthor = videoDetails.getAuthor();
             formatInfo.mIsLive = videoDetails.isLive();
             formatInfo.mIsLiveContent = videoDetails.isLiveContent();
+            formatInfo.mIsLiveDvrEnabled = videoDetails.isLiveDvrEnabled();
             formatInfo.mIsLowLatencyLiveStream = videoDetails.isLowLatencyLiveStream();
         }
 
@@ -126,16 +144,19 @@ public class YouTubeMediaItemFormatInfo implements MediaItemFormatInfo {
         formatInfo.mIsUnplayable = videoInfo.isUnplayable() && !formatInfo.containsUrlFormats();
         formatInfo.mIsAuth = videoInfo.isAuth();
         formatInfo.mIsUnknownError = videoInfo.isUnknownRestricted();
-        formatInfo.mPlayabilityStatus = videoInfo.getPlayabilityStatus();
+        formatInfo.mPlayabilityReason = videoInfo.getPlayabilityReason();
         formatInfo.mIsStreamSeekable = videoInfo.isHfr() || videoInfo.isStreamSeekable();
         formatInfo.mStartTimestamp = videoInfo.getStartTimestamp();
         formatInfo.mUploadDate = videoInfo.getUploadDate();
         formatInfo.mStartTimeMs = videoInfo.getStartTimeMs();
         formatInfo.mStartSegmentNum = videoInfo.getStartSegmentNum();
+        formatInfo.mStartSegmentTimeUs = videoInfo.getStartSegmentTimeUs();
         formatInfo.mSegmentDurationUs = videoInfo.getSegmentDurationUs();
         formatInfo.mHasExtendedHlsFormats = videoInfo.hasExtendedHlsFormats();
         formatInfo.mLoudnessDb = videoInfo.getLoudnessDb();
         formatInfo.mPaidContentText = videoInfo.getPaidContentText();
+        List<EndScreenElement> endScreen = videoInfo.getEndScreen();
+        formatInfo.mEndScreen = endScreen != null ? new ArrayList<>(endScreen) : null;
         formatInfo.mVideoPlaybackUstreamerConfig = videoInfo.getVideoPlaybackUstreamerConfig();
         formatInfo.mServerAbrStreamingUrl = videoInfo.getServerAbrStreamingUrl();
         formatInfo.mPoToken = videoInfo.getPoToken();
@@ -216,6 +237,11 @@ public class YouTubeMediaItemFormatInfo implements MediaItemFormatInfo {
     public boolean isLiveContent() {
         return mIsLiveContent;
     }
+
+    @Override
+    public boolean isLiveDvrEnabled() {
+        return mIsLiveDvrEnabled;
+    }
     
     public boolean isLowLatencyStream() {
         return mIsLowLatencyLiveStream;
@@ -235,7 +261,7 @@ public class YouTubeMediaItemFormatInfo implements MediaItemFormatInfo {
 
     @Override
     public boolean containsDashFormats() {
-        return mContainsAdaptiveVideoFormats && mAdaptiveFormats.get(0).getFormatType() == MediaFormat.FORMAT_TYPE_DASH;
+        return mContainsAdaptiveVideoFormats && mAdaptiveFormats.get(0).getFormatType() == MediaFormat.FORMAT_TYPE_DASH && !isDashLiveBroken();
     }
     
     private boolean containsAdaptiveVideoFormats() {
@@ -354,6 +380,15 @@ public class YouTubeMediaItemFormatInfo implements MediaItemFormatInfo {
         return mIsUnplayable;
     }
 
+    private boolean isLiveBroken() {
+        return isDashLiveBroken() && !MediaServiceData.instance().isSabrLiveEnabled();
+    }
+
+    private boolean isDashLiveBroken() {
+        // Not enough info for full length live streams with DASH
+        return isLive() && getStartTimeMs() == 0;
+    }
+
     @Override
     public boolean isAuth() {
         return mIsAuth;
@@ -371,7 +406,7 @@ public class YouTubeMediaItemFormatInfo implements MediaItemFormatInfo {
 
     @Override
     public String getPlayabilityReason() {
-        return mPlayabilityStatus;
+        return mPlayabilityReason;
     }
 
     @Override
@@ -400,6 +435,11 @@ public class YouTubeMediaItemFormatInfo implements MediaItemFormatInfo {
     }
 
     @Override
+    public long getStartSegmentTimeUs() {
+        return mStartSegmentTimeUs;
+    }
+
+    @Override
     public int getSegmentDurationUs() {
         return mSegmentDurationUs;
     }
@@ -410,6 +450,11 @@ public class YouTubeMediaItemFormatInfo implements MediaItemFormatInfo {
     }
 
     @Override
+    public List<EndScreenItem> getEndScreen() {
+        return mEndScreen;
+    }
+
+    @Override
     public String getVideoPlaybackUstreamerConfig() {
         return mVideoPlaybackUstreamerConfig;
     }
@@ -417,6 +462,66 @@ public class YouTubeMediaItemFormatInfo implements MediaItemFormatInfo {
     @Override
     public String getServerAbrStreamingUrl() {
         return mServerAbrStreamingUrl;
+    }
+
+    @Override
+    public long getCreatedTimeMs() {
+        return mCreatedTimeMs;
+    }
+
+    @Override
+    public long getStreamsExpireTimeMs() {
+        long lifetimeMs = getStreamsLifetimeMs(getStreamsUrl());
+
+        return lifetimeMs > 0 ? mCreatedTimeMs + lifetimeMs : 0;
+    }
+
+    /**
+     * Of a URL its streams are got by: SABR's, a format's or a manifest's
+     */
+    private String getStreamsUrl() {
+        if (mServerAbrStreamingUrl != null) {
+            return mServerAbrStreamingUrl;
+        }
+
+        for (List<MediaFormat> formats : Arrays.asList(mAdaptiveFormats, mUrlFormats)) {
+            if (formats == null) {
+                continue;
+            }
+
+            for (MediaFormat format : formats) {
+                if (format.getUrl() != null) {
+                    return format.getUrl();
+                }
+            }
+        }
+
+        return mDashManifestUrl != null ? mDashManifestUrl : mHlsManifestUrl;
+    }
+
+    /**
+     * How long the server gave a stream URL: its expiry time less the time it was made (met), both the server's. -1 when it doesn't
+     * say.
+     */
+    public static long getStreamsLifetimeMs(String url) {
+        if (url == null) {
+            return -1;
+        }
+
+        Matcher expire = EXPIRE_PATTERN.matcher(url);
+        Matcher made = MADE_PATTERN.matcher(url);
+
+        if (!expire.find() || !made.find()) {
+            return -1;
+        }
+
+        try {
+            long lifetimeS = Long.parseLong(expire.group(1)) - Long.parseLong(made.group(1));
+
+            return lifetimeS > 0 ? lifetimeS * 1_000 : -1;
+        } catch (NumberFormatException e) {
+            return -1;
+        }
     }
 
     @Override
@@ -469,8 +574,7 @@ public class YouTubeMediaItemFormatInfo implements MediaItemFormatInfo {
         // Check app cipher first. It's not robust check (cipher may be updated not by us).
         // So, also check internal cache state.
         // Future translations (no media) should be polled constantly.
-        return containsMedia() && AppService.instance().isPlayerCacheActual()
-                && (!mClient.isWebPotRequired() || !PoTokenGate.isWebPotExpired());
+        return containsMedia() && AppService.instance().isPlayerCacheActual() && !PoTokenGate.isPotExpired(mClient);
     }
 
     /**

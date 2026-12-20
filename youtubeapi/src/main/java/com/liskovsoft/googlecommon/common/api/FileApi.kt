@@ -9,11 +9,11 @@ import retrofit2.http.Url
 @WithRegExp
 internal interface FileApi {
     @GET
-    fun getContent(@Url fileUrl: String?): Call<FileContent?>?
+    fun getContent(@Url fileUrl: String?): Call<FileContent?>
 
     @GET
-    fun getContent(@HeaderMap headers: Map<String, String>, @Url fileUrl: String?): Call<FileContent?>?
+    fun getContent(@HeaderMap headers: Map<String, String>, @Url fileUrl: String?): Call<FileContent?>
 
     @GET
-    fun getHeaders(@Url fileUrl: String?): Call<Void?>?
+    fun getHeaders(@Url fileUrl: String?): Call<Void?>
 }

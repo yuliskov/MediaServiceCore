@@ -26,6 +26,10 @@ import java.util.concurrent.CopyOnWriteArrayList;
 public class YouTubeAccountManager {
     private static final String TAG = YouTubeAccountManager.class.getSimpleName();
     private static YouTubeAccountManager sInstance;
+    /** Error message when Google approved the code but the account couldn't be read afterwards */
+    public static final String ACCOUNTS_LOAD_FAILED = "Google approved the sign-in, but your account couldn't be loaded. Please try again.";
+    private static final int ACCOUNTS_ATTEMPTS = 3;
+    private static final long ACCOUNTS_ATTEMPT_INTERVAL_MS = 2_000;
     private boolean mStorageSynced;
     private final YouTubeSignInService mSignInService;
     private final WeakHashSet<OnAccountChange> mListeners = new WeakHashSet<>();
@@ -102,33 +106,40 @@ public class YouTubeAccountManager {
     }
 
     /**
-     * Set selected account token
+     * Set selected account token<br/>
+     * Throws if no account could be saved, so a sign-in never "succeeds" while leaving the user signed out.
      */
-    private void persistRefreshToken(String refreshToken) {
+    private void persistRefreshToken(String refreshToken) throws InterruptedException {
         if (refreshToken == null) {
-            Log.e(TAG, "Refresh token is null");
-            return;
+            throw new IllegalStateException("Refresh token is null");
         }
+
+        Account previousAccount = getSelectedAccount();
 
         // Create initial account (with only refresh key)
         YouTubeAccount tempAccount = YouTubeAccount.fromToken(refreshToken);
         addAccount(tempAccount);
 
-        // Use initial account to create auth header and fetch the accounts below
-        mSignInService.invalidateCache();
-        mSignInService.checkAuth();
+        List<AccountInt> accountsInt = null;
 
-        // Remove initial account (with only refresh key)
-        mAccounts.remove(tempAccount); // multi thread fix
+        try {
+            accountsInt = loadAccounts();
+        } finally {
+            // Remove initial account (with only refresh key)
+            mAccounts.remove(tempAccount); // multi thread fix
 
-        List<AccountInt> accountsInt = getAuthService().getAccounts(); // runs under auth header from above
-
-        if (accountsInt != null) {
-            for (AccountInt accountInt : accountsInt) {
-                YouTubeAccount account = YouTubeAccount.from(accountInt);
-                account.setRefreshToken(refreshToken);
-                addAccount(account);
+            if (accountsInt == null) { // failed or cancelled: stay on the account used before
+                if (previousAccount != null) {
+                    ((YouTubeAccount) previousAccount).setSelected(true);
+                }
+                mSignInService.invalidateCache(); // drop the new token's auth header
             }
+        }
+
+        for (AccountInt accountInt : accountsInt) {
+            YouTubeAccount account = YouTubeAccount.from(accountInt);
+            account.setRefreshToken(refreshToken);
+            addAccount(account);
         }
 
         fixSelectedAccount();
@@ -138,6 +149,42 @@ public class YouTubeAccountManager {
 
         persistAccounts();
         onAccountChanged();
+    }
+
+    /**
+     * Accounts behind the selected (initial) account's token. Never returns an empty list.
+     */
+    @NonNull
+    private List<AccountInt> loadAccounts() throws InterruptedException {
+        IllegalStateException lastError = null;
+
+        for (int i = 0; i < ACCOUNTS_ATTEMPTS; i++) {
+            if (i > 0) {
+                Thread.sleep(ACCOUNTS_ATTEMPT_INTERVAL_MS);
+            }
+
+            try {
+                // Use initial account to create auth header and fetch the accounts below
+                mSignInService.invalidateCache();
+                mSignInService.checkAuth();
+
+                List<AccountInt> accounts = getAuthService().getAccounts(); // runs under auth header from above
+
+                if (accounts != null && !accounts.isEmpty()) {
+                    return accounts;
+                }
+
+                Log.e(TAG, "Account list is empty, attempt %s", i + 1);
+            } catch (IllegalStateException e) {
+                if (Thread.currentThread().isInterrupted()) {
+                    throw new InterruptedException(); // disposed during the request
+                }
+                Log.e(TAG, "Account list failed, attempt %s: %s", i + 1, e.getMessage());
+                lastError = e;
+            }
+        }
+
+        throw new IllegalStateException(ACCOUNTS_LOAD_FAILED, lastError);
     }
 
     private void addAccount(Account newAccount) {

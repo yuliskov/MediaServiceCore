@@ -53,7 +53,14 @@ internal fun ThumbnailItem.Thumbnail.getUrl(): String? {
 ////////
 
 internal fun NavigationEndpointItem.getBrowseId() = browseEndpoint?.browseId
-internal fun NavigationEndpointItem.getParams() = browseEndpoint?.params ?: watchEndpoint?.params
+internal fun NavigationEndpointItem.getParams() = browseEndpoint?.getParams() ?: watchEndpoint?.params
+/**
+ * Some playlists are shown as an episodic "show" (e.g. playlists sorted from oldest to newest). With these params
+ * the page only contains the "Top episodes for you" shelf instead of all the videos of the playlist.
+ */
+internal fun BrowseEndpoint.getParams() = if (isEpisodicShowPlaylist()) null else params
+private fun BrowseEndpoint.isEpisodicShowPlaylist() = browseId?.startsWith("VL") == true &&
+        pageAnimation?.preloadPageConfig?.ghostState == "GHOST_STATE_EPISODIC_SHOW_PAGE"
 internal fun NavigationEndpointItem.getOverlayToggleButton() = getOverlayItems()?.firstNotNullOfOrNull { it?.toggleButtonRenderer }
 internal fun NavigationEndpointItem.getOverlaySubscribeButton() = getOverlayItems()?.firstNotNullOfOrNull { it?.subscribeButtonRenderer }
 internal fun NavigationEndpointItem.isSubscribed() = getOverlaySubscribeButton()?.subscribed
@@ -278,12 +285,21 @@ internal fun LockupItem.isLive() = Helpers.equalsAny(getBadge()?.badgeStyle, BAD
 internal fun LockupItem.getPercentWatched() = getOverlays()?.firstNotNullOfOrNull {
     it?.thumbnailBottomOverlayViewModel?.progressBar?.thumbnailOverlayProgressBarViewModel?.startPercent }
 // The video without a badge, probably Watch again
+// Search (and other modern lockup rows) return Shorts as a regular lockup marked by its content type and a reel endpoint
+internal fun LockupItem.isShorts() = LOCKUP_CONTENT_TYPE_SHORT == contentType ||
+        rendererContext?.commandContext?.onTap?.innertubeCommand?.reelWatchEndpoint != null
 internal fun LockupItem.isEmpty() = getPercentWatched() == 100 && getBadgeText() == null
 internal fun LockupItem.getFeedbackTokens() =
     metadata?.lockupMetadataViewModel?.menuButton?.buttonViewModel?.onTap?.innertubeCommand?.getFeedbackTokens()
+// Video/Shorts lockups open the video on tap, so the channel is only found in the long-press menu ("Go to channel").
+// Only for lockups with a video: e.g. members only items have no video id and must stay without a channel id,
+// or they become cards that open the channel (see SmartTube#5831).
 internal fun LockupItem.getChannelId() = rendererContext?.getBrowseId()
+    ?: getVideoId()?.let {
+        rendererContext?.commandContext?.onLongPress?.innertubeCommand?.showMenuCommand?.menu?.menuRenderer?.items
+            ?.firstNotNullOfOrNull { it?.getBrowseId()?.takeIf { id -> id.startsWith("UC") } }
+    }
 internal fun LockupItem.isMix() = LOCKUP_CONTENT_TYPE_PLAYLIST == contentType
-internal fun LockupItem.isShorts() = LOCKUP_CONTENT_TYPE_SHORT == contentType
 private fun LockupItem.getBadge() = getOverlays()?.firstNotNullOfOrNull { it?.thumbnailOverlayBadgeViewModel?.thumbnailBadges
     ?: it?.thumbnailBottomOverlayViewModel?.badges }?.firstNotNullOfOrNull { it?.thumbnailBadgeViewModel }
 private fun LockupItem.getOverlays() = getThumbnailView()?.overlays

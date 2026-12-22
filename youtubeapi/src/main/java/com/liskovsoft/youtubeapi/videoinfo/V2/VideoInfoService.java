@@ -186,6 +186,21 @@ public class VideoInfoService extends VideoInfoServiceBase {
             }
         }
 
+        // YouTube's TV and Android clients silently omit large (>~1MB) manual/fancy SRV3 caption tracks.
+        // Supplement any missing caption tracks from the IOS client, which returns the full track list.
+        if (shouldFetchMissingCaptions(result)) {
+            Log.d(TAG, "Checking IOS client for missing caption tracks...");
+            mUseAuth = false;
+            try {
+                VideoInfo iosInfo = getVideoInfoReal(AppClient.IOS, videoId, clickTrackingParams);
+                if (iosInfo != null && iosInfo.hasSubtitles()) {
+                    result.mergeRawCaptionTracks(iosInfo.getRawCaptionTracks());
+                }
+            } catch (Exception e) {
+                Log.e(TAG, "Failed to fetch IOS caption tracks: %s", e.getMessage());
+            }
+        }
+
         // TV and others has a limited number of auto generated subtitles
         if (needMoreSubtitles(result)) {
             Log.d(TAG, "Enable full list of auto generated subtitles...");
@@ -217,6 +232,14 @@ public class VideoInfoService extends VideoInfoServiceBase {
 
     private static boolean shouldObtainExtendedFormats(VideoInfo result) {
         return getData().isFormatEnabled(MediaServiceData.FORMATS_EXTENDED_HLS) && result.isExtendedHlsFormatsBroken();
+    }
+
+    private static boolean shouldFetchMissingCaptions(VideoInfo videoInfo) {
+        if (videoInfo == null || videoInfo.isLive()) {
+            return false;
+        }
+        AppClient client = videoInfo.getClient();
+        return client != null && (client.isTVClient() || client.name().startsWith("ANDROID"));
     }
 
     private static boolean needMoreSubtitles(VideoInfo videoInfo) {

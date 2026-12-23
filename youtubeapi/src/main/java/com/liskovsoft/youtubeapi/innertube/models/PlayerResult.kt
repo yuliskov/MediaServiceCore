@@ -56,8 +56,15 @@ internal data class PlayerResult(
     ) {
         data class PlayerCaptionsTracklistRenderer(
             val captionTracks: List<CaptionTrack>?,
-            val translationLanguages: List<TranslationLanguage>?
-        )
+            val translationLanguages: List<TranslationLanguage>?,
+            val audioTracks: List<CaptionAudioTrack>?,
+            val defaultAudioTrackIndex: Int?
+        ) {
+            data class CaptionAudioTrack(
+                val defaultCaptionTrackIndex: Int?,
+                val audioTrackId: String?
+            )
+        }
     }
     data class Storyboards(
         val playerStoryboardSpecRenderer: StoryboardSpecRenderer?,

@@ -35,24 +35,31 @@ public class PlaylistServiceWrapper extends PlaylistService {
     }
 
     @Override
-    public void createPlaylist(String playlistName, String videoId) {
+    public String createPlaylist(String playlistName, String videoId) {
+        String playlistId = null;
+
         try {
-            super.createPlaylist(playlistName, videoId);
+            playlistId = super.createPlaylist(playlistName, videoId);
         } catch (IllegalStateException e) {
             // NOP
         }
         
-        createCachedPlaylist(playlistName, videoId);
+        createCachedPlaylist(playlistId, playlistName, videoId);
+
+        return playlistId;
     }
 
-    private static void createCachedPlaylist(String playlistName, @Nullable String videoId) {
+    /**
+     * @param playlistId remote id or null if the playlist is local only
+     */
+    private static void createCachedPlaylist(@Nullable String playlistId, String playlistName, @Nullable String videoId) {
         MediaItem cachedVideo = PlaylistGroupServiceImpl.cachedItem;
 
         if (videoId == null) {
-            ItemGroup playlist = PlaylistGroupServiceImpl.createPlaylistGroup(playlistName, null, Collections.emptyList());
+            ItemGroup playlist = PlaylistGroupServiceImpl.createPlaylistGroup(playlistId, playlistName, null, Collections.emptyList());
             PlaylistGroupServiceImpl.addPlaylistGroup(playlist);
         } else if (cachedVideo != null && Helpers.equals(cachedVideo.getVideoId(), videoId)) {
-            ItemGroup playlist = PlaylistGroupServiceImpl.createPlaylistGroup(playlistName, cachedVideo.getCardImageUrl(),
+            ItemGroup playlist = PlaylistGroupServiceImpl.createPlaylistGroup(playlistId, playlistName, cachedVideo.getCardImageUrl(),
                     Collections.singletonList(ItemImpl.fromMediaItem(cachedVideo)));
             PlaylistGroupServiceImpl.addPlaylistGroup(playlist);
         } else {
@@ -61,7 +68,7 @@ public class PlaylistServiceWrapper extends PlaylistService {
             CharSequence subtitle = ytMetadata != null ? ytMetadata.getSecondTitle() : null;
             String badgeText = ytMetadata != null ? ytMetadata.getBadgeText() : null;
             String channelId = ytMetadata != null ? ytMetadata.getChannelId() : null;
-            ItemGroup playlist = PlaylistGroupServiceImpl.createPlaylistGroup(playlistName, null,
+            ItemGroup playlist = PlaylistGroupServiceImpl.createPlaylistGroup(playlistId, playlistName, null,
                     Collections.singletonList(new ItemImpl(channelId, title, null, videoId, subtitle, badgeText, -1)));
             PlaylistGroupServiceImpl.addPlaylistGroup(playlist);
         }

@@ -15,6 +15,7 @@ public class BindParamsTest {
         String screenName = "Living Room & TV (SmartTube)";
 
         String url = BindParams.createBindRpcUrl(
+                BindParams.THEME_MUSIC,
                 screenName,
                 "device-123",
                 "lounge-token-abc",
@@ -27,6 +28,7 @@ public class BindParamsTest {
 
         HttpUrl parsed = HttpUrl.parse(url);
         assertNotNull(parsed);
+        assertEquals("one theme only", java.util.Collections.singletonList("m"), parsed.queryParameterValues("theme"));
         assertEquals(secret, parsed.queryParameter("screenIdSecret"));
         assertEquals(screenName, parsed.queryParameter("name"));
         assertEquals("device-123", parsed.queryParameter("id"));
@@ -38,6 +40,7 @@ public class BindParamsTest {
     @Test
     public void createBindRpcUrlOmitsNullSecret() {
         String url = BindParams.createBindRpcUrl(
+                BindParams.THEME_YOUTUBE,
                 "AndroidTV (SmartTube)",
                 "device-123",
                 "lounge-token-abc",

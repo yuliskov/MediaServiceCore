@@ -37,6 +37,8 @@ public class LoungeService {
     private static final String TAG = LoungeService.class.getSimpleName();
     private static final long TOKEN_ACTIVE_TIME_MS = 30 * 60 * 1_000;
     private static LoungeService sInstance;
+    private static LoungeService sMusicInstance;
+    private final String mTheme;
     private final BindManager mBindManager;
     private final InfoManager mInfoManager;
     private final CommandManager mCommandManager;
@@ -53,19 +55,31 @@ public class LoungeService {
     private String mPlaylistIndex;
     private String mPlaylistId;
 
-    private LoungeService() {
+    private LoungeService(String theme) {
+        mTheme = theme;
         mBindManager = RetrofitHelper.create(BindManager.class);
         mInfoManager = RetrofitHelper.create(InfoManager.class);
         mCommandManager = RetrofitHelper.create(CommandManager.class);
         mLineSkipAdapter = RetrofitHelper.adaptJsonPathSkip(CommandList.class);
     }
 
-    public static LoungeService instance() {
+    public static synchronized LoungeService instance() {
         if (sInstance == null) {
-            sInstance = new LoungeService();
+            sInstance = new LoungeService(BindParams.THEME_YOUTUBE);
         }
 
         return sInstance;
+    }
+
+    /**
+     * YouTube Music senders need a separate screen: two themes on the same screen disconnect each other.
+     */
+    public static synchronized LoungeService musicInstance() {
+        if (sMusicInstance == null) {
+            sMusicInstance = new LoungeService(BindParams.THEME_MUSIC);
+        }
+
+        return sMusicInstance;
     }
 
     public String getPairingCode() {
@@ -156,11 +170,16 @@ public class LoungeService {
             } catch (Exception e) {
                 Log.e(TAG, e.getMessage());
                 // Continue to listen whichever is happening.
+                try {
+                    Thread.sleep(3_000); // don't spin when offline
+                } catch (InterruptedException ie) {
+                    break;
+                }
             }
         }
     }
 
-    private void initConstants() {
+    private synchronized void initConstants() {
         if (mScreenName == null) {
             mScreenName = String.format(
                     "%s (%s)",
@@ -195,6 +214,7 @@ public class LoungeService {
         Log.d(TAG, "SID: %s, gsessionid: %s", mSessionId, mGSessionId);
 
         String url = BindParams.createBindRpcUrl(
+                mTheme,
                 mScreenName,
                 mDeviceId,
                 mLoungeToken,
@@ -322,7 +342,7 @@ public class LoungeService {
     }
 
     public void resetData() {
-        MediaServiceData.instance().setScreenId(null);
+        storeScreenId(null);
         MediaServiceData.instance().setDeviceId(null);
         mScreenId = null;
         mScreenIdSecret = null;
@@ -350,7 +370,7 @@ public class LoungeService {
 
     private void fetchTokenInfo() {
         TokenInfo tokenInfo = null;
-        ScreenIdV2 screenId = MediaServiceData.instance().getScreenId();
+        ScreenIdV2 screenId = isMusic() ? MediaServiceData.instance().getMusicScreenId() : MediaServiceData.instance().getScreenId();
 
         if (screenId != null) {
             mScreenId = screenId.getScreenId();
@@ -363,7 +383,7 @@ public class LoungeService {
             if (screenId != null) {
                 mScreenId = screenId.getScreenId();
                 mScreenIdSecret = screenId.getScreenIdSecret();
-                MediaServiceData.instance().setScreenId(screenId);
+                storeScreenId(screenId);
             }
         }
 
@@ -382,8 +402,20 @@ public class LoungeService {
         }
     }
 
+    private void storeScreenId(ScreenIdV2 screenId) {
+        if (isMusic()) {
+            MediaServiceData.instance().setMusicScreenId(screenId);
+        } else {
+            MediaServiceData.instance().setScreenId(screenId);
+        }
+    }
+
+    public boolean isMusic() {
+        return BindParams.THEME_MUSIC.equals(mTheme);
+    }
+
     private CommandList getSessionBind() {
-        Call<CommandList> bindDataWrapper = mCommandManager.getSessionData(mScreenName, mDeviceId, mLoungeToken, mScreenIdSecret, 0);
+        Call<CommandList> bindDataWrapper = mCommandManager.getSessionData(mTheme, mScreenName, mDeviceId, mLoungeToken, mScreenIdSecret, 0);
 
         return RetrofitHelper.get(bindDataWrapper);
     }
@@ -406,7 +438,7 @@ public class LoungeService {
         }
 
         Call<Void> wrapper = mCommandManager.postCommand(
-                mScreenName, mDeviceId, mLoungeToken, mScreenIdSecret, mSessionId, mGSessionId, packaged);
+                mTheme, mScreenName, mDeviceId, mLoungeToken, mScreenIdSecret, mSessionId, mGSessionId, packaged);
         RetrofitHelper.get(wrapper);
     }
 

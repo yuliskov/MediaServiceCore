@@ -10,9 +10,13 @@ public class BindParams {
     public static final String APP = "lb-v4";
     public static final String ACCESS_TYPE = "permanent";
     public static final String QR = "1";
+    /**
+     * The server connects a sender only to a screen with the same theme. YouTube uses "cl", YouTube Music uses "m".
+     */
+    public static final String THEME_YOUTUBE = "cl";
+    public static final String THEME_MUSIC = "m";
     private static final String BASE_BIND_URL = "https://www.youtube.com/api/lounge/bc/bind" +
             "?device=LOUNGE_SCREEN" +
-            "&theme=cl" +
             "&capabilities=dsp%2Cmic%2Cdpa" +
             "&enforce_screen_id_secret_validation=true" +
             "&mdxVersion=2" +
@@ -27,13 +31,15 @@ public class BindParams {
     public static final String BIND_DATA_URL = BASE_BIND_URL + "&RID=" + BindParams.RID;
     private static final String BIND_RPC_URL = BASE_BIND_URL + "&RID=rpc&CI=0";
 
-    public static String createBindRpcUrl(String screenName,
+    public static String createBindRpcUrl(String theme,
+                                          String screenName,
                                           String deviceId,
                                           String loungeToken,
                                           String screenIdSecret,
                                           String sessionId,
                                           String gSessionId) {
         HttpUrl.Builder builder = HttpUrl.get(BIND_RPC_URL).newBuilder()
+                .addQueryParameter("theme", theme)
                 .addQueryParameter("name", screenName)
                 .addQueryParameter("id", deviceId)
                 .addQueryParameter("loungeIdToken", loungeToken)

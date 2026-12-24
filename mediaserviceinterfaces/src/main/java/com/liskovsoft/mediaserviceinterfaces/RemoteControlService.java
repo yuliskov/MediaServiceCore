@@ -12,8 +12,14 @@ public interface RemoteControlService {
 
     /**
      * Pairs a sender that generated its own pairing code (DIAL launch) with this screen.
+     * @param theme the sender app from the launch request: "cl" - YouTube, "m" - YouTube Music
      */
-    boolean registerPairingCode(String pairingCode);
+    boolean registerPairingCode(String pairingCode, String theme);
+
+    /**
+     * @return true if the last connected sender is YouTube Music
+     */
+    boolean isMusicSender();
 
     // RxJava interfaces
     Observable<String> getPairingCodeObserve();

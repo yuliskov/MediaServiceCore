@@ -1,5 +1,6 @@
 package com.liskovsoft.youtubeapi.lounge;
 
+import com.liskovsoft.mediaserviceinterfaces.RemoteControlService;
 import com.liskovsoft.sharedutils.okhttp.OkHttpManager;
 import com.liskovsoft.googlecommon.common.helpers.DefaultHeaders;
 import com.liskovsoft.googlecommon.common.converters.jsonpath.typeadapter.JsonPathTypeAdapter;
@@ -119,7 +120,7 @@ public class BindManagerTest {
         String gSessionId = firstBind.getParam(CommandItem.TYPE_G_SESSION_ID);
 
         String url = BindParams.createBindRpcUrl(
-                BindParams.THEME_YOUTUBE,
+                RemoteControlService.THEME_YOUTUBE,
                 SCREEN_NAME,
                 DEVICE_ID,
                 tokenInfo.getLoungeToken(),
@@ -155,7 +156,7 @@ public class BindManagerTest {
     }
 
     private CommandList getFirstBind(String loungeToken, String screenIdSecret) {
-        Call<CommandList> bindDataWrapper = mCommandManager.getSessionData(BindParams.THEME_YOUTUBE, SCREEN_NAME, DEVICE_ID, loungeToken, screenIdSecret, 0);
+        Call<CommandList> bindDataWrapper = mCommandManager.getSessionData(RemoteControlService.THEME_YOUTUBE, SCREEN_NAME, DEVICE_ID, loungeToken, screenIdSecret, 0);
 
         return RetrofitHelper.get(bindDataWrapper);
     }

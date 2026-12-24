@@ -1,5 +1,6 @@
 package com.liskovsoft.youtubeapi.lounge;
 
+import com.liskovsoft.mediaserviceinterfaces.RemoteControlService;
 import okhttp3.HttpUrl;
 import org.junit.Test;
 
@@ -15,7 +16,7 @@ public class BindParamsTest {
         String screenName = "Living Room & TV (SmartTube)";
 
         String url = BindParams.createBindRpcUrl(
-                BindParams.THEME_MUSIC,
+                RemoteControlService.THEME_MUSIC,
                 screenName,
                 "device-123",
                 "lounge-token-abc",
@@ -40,7 +41,7 @@ public class BindParamsTest {
     @Test
     public void createBindRpcUrlOmitsNullSecret() {
         String url = BindParams.createBindRpcUrl(
-                BindParams.THEME_YOUTUBE,
+                RemoteControlService.THEME_YOUTUBE,
                 "AndroidTV (SmartTube)",
                 "device-123",
                 "lounge-token-abc",

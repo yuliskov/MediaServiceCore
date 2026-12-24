@@ -65,7 +65,7 @@ public class LoungeService {
 
     public static synchronized LoungeService instance() {
         if (sInstance == null) {
-            sInstance = new LoungeService(BindParams.THEME_YOUTUBE);
+            sInstance = new LoungeService(RemoteControlService.THEME_YOUTUBE);
         }
 
         return sInstance;
@@ -76,7 +76,7 @@ public class LoungeService {
      */
     public static synchronized LoungeService musicInstance() {
         if (sMusicInstance == null) {
-            sMusicInstance = new LoungeService(BindParams.THEME_MUSIC);
+            sMusicInstance = new LoungeService(RemoteControlService.THEME_MUSIC);
         }
 
         return sMusicInstance;
@@ -411,7 +411,7 @@ public class LoungeService {
     }
 
     public boolean isMusic() {
-        return BindParams.THEME_MUSIC.equals(mTheme);
+        return RemoteControlService.THEME_MUSIC.equals(mTheme);
     }
 
     private CommandList getSessionBind() {

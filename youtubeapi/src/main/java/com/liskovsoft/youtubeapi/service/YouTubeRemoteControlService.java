@@ -5,7 +5,6 @@ import androidx.annotation.NonNull;
 import com.liskovsoft.mediaserviceinterfaces.RemoteControlService;
 import com.liskovsoft.mediaserviceinterfaces.data.Command;
 import com.liskovsoft.sharedutils.rx.RxHelper;
-import com.liskovsoft.youtubeapi.lounge.BindParams;
 import com.liskovsoft.youtubeapi.lounge.LoungeService;
 import com.liskovsoft.youtubeapi.service.data.YouTubeCommand;
 import io.reactivex.Observable;
@@ -33,15 +32,20 @@ class YouTubeRemoteControlService implements RemoteControlService {
     }
 
     @Override
-    public String getPairingCode() {
-        return LoungeService.instance().getPairingCode();
+    public String getPairingCode(String theme) {
+        return getService(theme).getPairingCode();
     }
 
     @Override
     public boolean registerPairingCode(String pairingCode, String theme) {
-        LoungeService service = BindParams.THEME_MUSIC.equals(theme) ? LoungeService.musicInstance() : LoungeService.instance();
+        return getService(theme).registerPairingCode(pairingCode);
+    }
 
-        return service.registerPairingCode(pairingCode);
+    /**
+     * The server connects a sender only to a screen with the same theme
+     */
+    private static LoungeService getService(String theme) {
+        return THEME_MUSIC.equals(theme) ? LoungeService.musicInstance() : LoungeService.instance();
     }
 
     @Override
@@ -52,8 +56,8 @@ class YouTubeRemoteControlService implements RemoteControlService {
     }
 
     @Override
-    public Observable<String> getPairingCodeObserve() {
-        return RxHelper.fromCallable(this::getPairingCode);
+    public Observable<String> getPairingCodeObserve(String theme) {
+        return RxHelper.fromCallable(() -> getPairingCode(theme));
     }
 
     @Override

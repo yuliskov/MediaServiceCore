@@ -10,11 +10,6 @@ public class BindParams {
     public static final String APP = "lb-v4";
     public static final String ACCESS_TYPE = "permanent";
     public static final String QR = "1";
-    /**
-     * The server connects a sender only to a screen with the same theme. YouTube uses "cl", YouTube Music uses "m".
-     */
-    public static final String THEME_YOUTUBE = "cl";
-    public static final String THEME_MUSIC = "m";
     private static final String BASE_BIND_URL = "https://www.youtube.com/api/lounge/bc/bind" +
             "?device=LOUNGE_SCREEN" +
             "&capabilities=dsp%2Cmic%2Cdpa" +

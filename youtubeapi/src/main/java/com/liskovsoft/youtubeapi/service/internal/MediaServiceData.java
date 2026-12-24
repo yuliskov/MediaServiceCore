@@ -50,6 +50,7 @@ public class MediaServiceData {
             | CONTENT_SHORTS_CHANNEL | CONTENT_SHORTS_NEWS;
     private static MediaServiceData sInstance;
     private ScreenIdV2 mScreenId;
+    private ScreenIdV2 mMusicScreenId;
     private String mDeviceId;
     private String mOldAppVersion;
     private int mClientType;
@@ -121,6 +122,15 @@ public class MediaServiceData {
 
     public void setScreenId(ScreenIdV2 screenId) {
         mScreenId = screenId;
+        persistData();
+    }
+
+    public ScreenIdV2 getMusicScreenId() {
+        return mMusicScreenId;
+    }
+
+    public void setMusicScreenId(ScreenIdV2 screenId) {
+        mMusicScreenId = screenId;
         persistData();
     }
 
@@ -353,6 +363,7 @@ public class MediaServiceData {
         mIsSabrLiveEnabled = Helpers.parseBoolean(split, 26);
         mKeptAuthHeader = Helpers.parseStr(split, 27);
         mKeptTvPoToken = Helpers.parseStr(split, 28);
+        mMusicScreenId = Helpers.parseItem(split, 29, ScreenIdV2::fromString);
 
         boolean isAppUpdated = mOldAppVersion != null && !Helpers.equals(mOldAppVersion, appVersion);
 
@@ -383,7 +394,7 @@ public class MediaServiceData {
                         null, mEnabledFormats, null, null, mPoToken, mAppInfo,
                         null, mClientData, mHiddenContent, mIsMoreSubtitlesUnlocked,
                         null, mVisitorCookie, null, null, mFailedAppInfo, mIsLegacyUIEnabled,
-                        mIsSabrLiveEnabled, mKeptAuthHeader, mKeptTvPoToken));
+                        mIsSabrLiveEnabled, mKeptAuthHeader, mKeptTvPoToken, mMusicScreenId));
     }
 
     private void persistCachedDataInt() {

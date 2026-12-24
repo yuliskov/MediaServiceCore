@@ -76,7 +76,12 @@ public class PlaylistService {
     private void removeForeignPlaylist(String playlistId) {
         Call<ActionResult> removeWrapper =
                 mPlaylistManager.removeForeignPlaylist(PlaylistApiHelper.getSaveRemoveForeignPlaylistQuery(playlistId));
-        RetrofitHelper.getWithErrors(removeWrapper);
+        ActionResult result = RetrofitHelper.getWithErrors(removeWrapper);
+
+        // User playlist: the server returns 404, which getWithErrors ignores
+        if (result == null) {
+            throw new IllegalStateException("Not a foreign playlist");
+        }
     }
 
     private void removeUserPlaylist(String playlistId) {
@@ -85,10 +90,15 @@ public class PlaylistService {
         RetrofitHelper.getWithErrors(deleteWrapper);
     }
 
-    public void createPlaylist(String playlistName, String videoId) {
+    /**
+     * @return id of the created playlist
+     */
+    public String createPlaylist(String playlistName, String videoId) {
         Call<ActionResult> wrapper =
                 mPlaylistManager.createPlaylist(PlaylistApiHelper.getCreatePlaylistQuery(playlistName, videoId));
 
-        RetrofitHelper.getWithErrors(wrapper); // ignore result
+        ActionResult result = RetrofitHelper.getWithErrors(wrapper);
+
+        return result != null ? result.getPlaylistId() : null;
     }
 }

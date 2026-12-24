@@ -14,4 +14,14 @@ public class ActionResult {
      */
     @JsonPath("$.responseContext.visitorData")
     private String mVisitorData;
+
+    /**
+     * Id of the created playlist
+     */
+    @JsonPath("$.playlistId")
+    private String mPlaylistId;
+
+    public String getPlaylistId() {
+        return mPlaylistId;
+    }
 }

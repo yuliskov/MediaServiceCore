@@ -4,6 +4,7 @@ import com.liskovsoft.sharedutils.okhttp.OkHttpManager;
 import com.liskovsoft.googlecommon.common.helpers.DefaultHeaders;
 import com.liskovsoft.googlecommon.common.converters.jsonpath.typeadapter.JsonPathTypeAdapter;
 import com.liskovsoft.googlecommon.common.helpers.RetrofitHelper;
+import com.liskovsoft.sharedutils.rx.RxHelper;
 import com.liskovsoft.youtubeapi.lounge.models.bind.PairingCode;
 import com.liskovsoft.youtubeapi.lounge.models.bind.ScreenIdV2;
 import com.liskovsoft.youtubeapi.lounge.models.commands.CommandItem;
@@ -63,7 +64,7 @@ public class BindManagerTest {
 
     /**
      * Regression test: get_pairing_code returns text/plain ("836172621048"), not JSON.<br/>
-     * Parsing it with the JsonPath converter produced null ("fromNullable result is null" on the Add device screen).
+     * Parsing it with the JsonPath converter produced null ({@value RxHelper#NULL_RESULT} on the Add device screen).
      */
     @Test
     public void testThatPairingCodeV2GeneratedSuccessfully() {

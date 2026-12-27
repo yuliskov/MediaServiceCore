@@ -22,24 +22,23 @@ internal object FormatInfoWrapper {
     private val lock = Any()
     private val CLIENT_LIST = arrayOf(
         Pair(AppClient.TV, ProviderType.LEGACY), // Supports auth. Fixes "please sign in" bug! (the best for Premium users)
+        Pair(AppClient.TV_DOWNGRADED, ProviderType.LEGACY), // works with old UAs like old Cobalt and old Xbox (non-tcl players)
         Pair(AppClient.TV_SAMSUNG, ProviderType.LEGACY), // Supports auth. Still contains DASH formats
         Pair(AppClient.VISIONOS, ProviderType.LEGACY), // no url formats
-        Pair(AppClient.TV_DOWNGRADED, ProviderType.LEGACY), // works with old UAs like old Cobalt and old Xbox (non-tcl players)
         Pair(AppClient.WEB, ProviderType.INNERTUBE), // Fix video clip blocked in current location
         Pair(AppClient.WEB_EMBED, ProviderType.LEGACY), // Restricted (18+) videos (not working)
+        //Pair(AppClient.WEB_SAFARI, ProviderType.LEGACY),
+        //Pair(AppClient.IOS, ProviderType.LEGACY),
+        //Pair(AppClient.GEO, ProviderType.LEGACY), // Fix video clip blocked in current location
+        //Pair(AppClient.MWEB, ProviderType.LEGACY), // single audio language
+        //Pair(AppClient.ANDROID_VR, ProviderType.LEGACY), // Requires authentication
         //AppClient.ANDROID_REEL, // doesn't require pot and cipher (hangs on all engines)
-        Pair(AppClient.WEB_SAFARI, ProviderType.LEGACY),
-        Pair(AppClient.IOS, ProviderType.LEGACY),
-        Pair(AppClient.GEO, ProviderType.LEGACY), // Fix video clip blocked in current location
-        Pair(AppClient.MWEB, ProviderType.LEGACY), // single audio language
         //AppClient.TV_LEGACY,
         //AppClient.TV_EMBED, // single audio language
-        Pair(AppClient.ANDROID_VR, ProviderType.LEGACY), // doesn't require pot and cipher (often hangs?)
         //AppClient.TV_SIMPLY, // hangs?
         //AppClient.ANDROID_SDK_LESS, // doesn't require pot (hangs on Cronet!)
     )
-    private var mActualClient: Pair<AppClient, ProviderType>? = null
-    private var mNextClient: Pair<AppClient, ProviderType>? = null
+    private var mRecentClient: Pair<AppClient, ProviderType>? = null
     private var mIsUnplayable: Boolean = false
 
     @JvmStatic
@@ -75,7 +74,7 @@ internal object FormatInfoWrapper {
     @JvmStatic
     fun switchNextClient(force: Boolean) {
         // Try to reset pot cache for the last video
-        if (!force && !mIsUnplayable && (mActualClient?.let { PoTokenGate.resetCache(it.first) } ?: false)) {
+        if (!force && !mIsUnplayable && (mRecentClient?.let { PoTokenGate.resetCache(it.first) } ?: false)) {
             return
         }
 
@@ -199,21 +198,20 @@ internal object FormatInfoWrapper {
     }
 
     private fun getClient(): Pair<AppClient, ProviderType> {
-        return mNextClient ?: CLIENT_LIST[0]
+        return mRecentClient ?: CLIENT_LIST[0]
     }
 
     @JvmStatic
     fun getActualClient(): AppClient {
-        return (mNextClient ?: CLIENT_LIST[0]).first
+        return getClient().first
     }
 
     private fun switchNextClientInt() {
-        mNextClient = Helpers.getNextValue(CLIENT_LIST, mActualClient)
+        mRecentClient = Helpers.getNextValue(CLIENT_LIST, mRecentClient)
     }
 
     private fun resetClientInt() {
-        mNextClient = null
-        mActualClient = CLIENT_LIST[0]
+        mRecentClient = null
         persistClient()
     }
 
@@ -222,7 +220,7 @@ internal object FormatInfoWrapper {
             return;
         }
 
-        val appClient = mActualClient?.first
+        val appClient = mRecentClient?.first
 
         val ordinal = appClient?.ordinal ?: -1
 
@@ -231,11 +229,11 @@ internal object FormatInfoWrapper {
     }
 
     private fun persistRecentTypeIfNeeded(client: Pair<AppClient, ProviderType>, videoInfo: MediaItemFormatInfo?) {
-        if (videoInfo == null || videoInfo.isUnplayable() || client == mActualClient) {
+        if (videoInfo == null || videoInfo.isUnplayable() || client == mRecentClient) {
             return
         }
 
-        mActualClient = client
+        mRecentClient = client
         persistClient()
     }
 }

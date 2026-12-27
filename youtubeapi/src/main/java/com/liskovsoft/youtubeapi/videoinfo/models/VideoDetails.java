@@ -25,7 +25,7 @@ public class VideoDetails {
     @JsonPath("$.isLiveContent")
     private boolean mIsLiveContent;
     @JsonPath("$.isLiveDvrEnabled")
-    private boolean mIsLiveDvrEnabled;
+    private Boolean mIsLiveDvrEnabled;
     @JsonPath("$.isOwnerViewing")
     private boolean mIsOwnerViewing;
     @JsonPath("$.thumbnail.thumbnails[*]")
@@ -61,7 +61,7 @@ public class VideoDetails {
         return mAuthor;
     }
 
-    public boolean isLiveDvrEnabled() {
+    public Boolean isLiveDvrEnabled() {
         return mIsLiveDvrEnabled;
     }
 

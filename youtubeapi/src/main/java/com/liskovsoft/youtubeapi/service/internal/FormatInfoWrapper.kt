@@ -125,7 +125,7 @@ internal object FormatInfoWrapper {
     }
 
     private fun firstPlayable(videoId: String, clickTrackingParams: String?): MediaItemFormatInfo? {
-        return firstInfoWith(videoId, clickTrackingParams) { !it.isUnplayable() }
+        return firstInfoWith(videoId, clickTrackingParams) { !it.isUnplayable() && !it.isLiveDvrDisabled() } // Temp Live seeking fix. Fallback to DASH
             ?: firstInfoWith(videoId, clickTrackingParams) { it.urlFormats != null } // fallback to regular formats (480p)
             ?: firstInfoWith(videoId, clickTrackingParams) { true } // fallback to error result
     }

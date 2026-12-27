@@ -90,7 +90,7 @@ internal data class MediaItemFormatInfoImpl(private val playerResult: PlayerResu
     private val _channelId by lazy { videoDetails?.channelId }
     private val _isLive by lazy { videoDetails?.isLive ?: false }
     private val _isLiveContent by lazy { videoDetails?.isLiveContent ?: false }
-    private val _isLiveDvrEnabled by lazy { videoDetails?.isLiveDvrEnabled ?: false }
+    private val _isLiveDvrDisabled by lazy { _isLive && videoDetails?.isLiveDvrEnabled == false }
     private val _containsAdaptiveVideoFormats by lazy { containsAdaptiveVideoInfo() }
     private val _containsLegacyVideoFormats by lazy { containsLegacyVideoInfo() }
     private val _isAdaptiveFullHD by lazy { _adaptiveFormats?.let { it.isNotEmpty() && "1080p" == it.first().getQualityLabel() } ?: false }
@@ -197,7 +197,7 @@ internal data class MediaItemFormatInfoImpl(private val playerResult: PlayerResu
 
     override fun isLiveContent() = _isLiveContent
 
-    override fun isLiveDvrEnabled() = _isLiveDvrEnabled
+    override fun isLiveDvrDisabled() = _isLiveDvrDisabled
 
     override fun containsMedia() = containsDashUrl() || containsHlsUrl() || containsAdaptiveVideoFormats() || containsUrlFormats()
 

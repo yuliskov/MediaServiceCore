@@ -78,7 +78,7 @@ public class JsonPathTypeAdapter<T> {
         return mType;
     }
 
-    private Object readType(Class<?> type, String jsonContent) {
+    private Object readType(Class<?> type, Object jsonContent) {
         if (type == null || jsonContent == null) {
             return null;
         }
@@ -90,7 +90,8 @@ public class JsonPathTypeAdapter<T> {
             Constructor<?> constructor = type.getConstructor();
             obj = constructor.newInstance();
 
-            DocumentContext parser = mParser.parse(jsonContent);
+            DocumentContext parser = jsonContent instanceof String
+                    ? mParser.parse((String) jsonContent) : mParser.parse(jsonContent);
 
             List<Field> fields = ReflectionHelper.getAllFields(type);
 
@@ -137,7 +138,7 @@ public class JsonPathTypeAdapter<T> {
 
         try {
             if (JsonPathObj.class.isAssignableFrom(field.getType())) {
-                Object val = readType(field.getType(), jsonVal.toString());
+                Object val = readType(field.getType(), jsonVal);
                 field.set(obj, val);
             } else if (jsonVal instanceof JsonArray) {
                 List<Object> list = null;
@@ -154,7 +155,7 @@ public class JsonPathTypeAdapter<T> {
                     if (jsonObj instanceof JsonPrimitive) {
                         item = parsePrimitive((JsonPrimitive) jsonObj);
                     } else {
-                        item = readType(myType, jsonObj.toString());
+                        item = readType(myType, jsonObj);
                     }
 
                     if (item != null) {
@@ -172,7 +173,7 @@ public class JsonPathTypeAdapter<T> {
 
                 field.set(obj, val);
             } else if (jsonVal instanceof JsonObject) {
-                Object val = readType(field.getType(), jsonVal.toString());
+                Object val = readType(field.getType(), jsonVal);
                 field.set(obj, val);
             }
 

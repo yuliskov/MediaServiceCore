@@ -39,6 +39,7 @@ internal object FormatInfoWrapper {
         //AppClient.ANDROID_SDK_LESS, // doesn't require pot (hangs on Cronet!)
     )
     private var mRecentClient: Pair<AppClient, ProviderType>? = null
+    private var mNextClient: Pair<AppClient, ProviderType>? = null
     private var mIsUnplayable: Boolean = false
 
     @JvmStatic
@@ -54,6 +55,11 @@ internal object FormatInfoWrapper {
 
                 if (cachedFormatInfo != null) {
                     return cachedFormatInfo
+                }
+
+                // Reset the next client if the videoId changes
+                if (mCachedFormatInfo != null) {
+                    mNextClient = null
                 }
 
                 checkSigned()
@@ -132,7 +138,7 @@ internal object FormatInfoWrapper {
                               clickTrackingParams: String?,
                               persist: Boolean = false,
                               infoTester: (MediaItemFormatInfo) -> Boolean): MediaItemFormatInfo? {
-        val beginClient = getClient()
+        val beginClient = mNextClient ?: getClient()
         var nextClient = beginClient
 
         do {
@@ -210,10 +216,11 @@ internal object FormatInfoWrapper {
     }
 
     private fun switchNextClientInt() {
-        mRecentClient = Helpers.getNextValue(CLIENT_LIST, mRecentClient)
+        mNextClient = Helpers.getNextValue(CLIENT_LIST, mNextClient ?: mRecentClient)
     }
 
     private fun resetClientInt() {
+        mNextClient = null
         mRecentClient = null
         persistClient(null)
     }

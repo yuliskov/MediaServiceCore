@@ -61,8 +61,11 @@ public class VideoDetails {
         return mAuthor;
     }
 
-    public Boolean isLiveDvrEnabled() {
-        return mIsLiveDvrEnabled;
+    /**
+     * Live translation
+     */
+    public boolean isLive() {
+        return mIsLive;
     }
 
     /**
@@ -72,11 +75,8 @@ public class VideoDetails {
         return mIsLiveContent;
     }
 
-    /**
-     * Live translation
-     */
-    public boolean isLive() {
-        return mIsLive;
+    public boolean isLiveDvrDisabled() {
+        return mIsLive && Boolean.FALSE.equals(mIsLiveDvrEnabled);
     }
 
     /**

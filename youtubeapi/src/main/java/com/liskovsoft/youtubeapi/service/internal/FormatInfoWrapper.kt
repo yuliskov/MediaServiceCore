@@ -124,12 +124,14 @@ internal object FormatInfoWrapper {
     }
 
     private fun firstPlayable(videoId: String, clickTrackingParams: String?): MediaItemFormatInfo? {
-        return firstInfoWith(videoId, clickTrackingParams) { !it.isUnplayable() && !it.isLiveDvrDisabled() } // Temp Live seeking fix. Fallback to DASH
-            ?: firstInfoWith(videoId, clickTrackingParams) { it.urlFormats != null } // fallback to regular formats (480p)
+        return firstInfoWith(videoId, clickTrackingParams, true) { !it.isUnplayable() }
             ?: firstInfoWith(videoId, clickTrackingParams) { true } // fallback to error result
     }
 
-    private fun firstInfoWith(videoId: String, clickTrackingParams: String?, infoTester: (MediaItemFormatInfo) -> Boolean): MediaItemFormatInfo? {
+    private fun firstInfoWith(videoId: String,
+                              clickTrackingParams: String?,
+                              persist: Boolean = false,
+                              infoTester: (MediaItemFormatInfo) -> Boolean): MediaItemFormatInfo? {
         val beginClient = getClient()
         var nextClient = beginClient
 
@@ -140,7 +142,8 @@ internal object FormatInfoWrapper {
             val result = getProvider(nextClient)(nextClient.first, videoId, clickTrackingParams)
 
             if (result != null && infoTester(result)) {
-                persistRecentTypeIfNeeded(nextClient, result)
+                if (persist)
+                    persistRecentClient(nextClient, result)
                 return result
             }
 
@@ -228,7 +231,7 @@ internal object FormatInfoWrapper {
             getData().clientType = ordinal
     }
 
-    private fun persistRecentTypeIfNeeded(client: Pair<AppClient, ProviderType>, videoInfo: MediaItemFormatInfo?) {
+    private fun persistRecentClient(client: Pair<AppClient, ProviderType>, videoInfo: MediaItemFormatInfo?) {
         if (videoInfo == null || videoInfo.isUnplayable() || client == mRecentClient) {
             return
         }

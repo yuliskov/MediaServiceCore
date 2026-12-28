@@ -129,7 +129,7 @@ public class YouTubeMediaItemFormatInfo implements MediaItemFormatInfo {
             formatInfo.mAuthor = videoDetails.getAuthor();
             formatInfo.mIsLive = videoDetails.isLive();
             formatInfo.mIsLiveContent = videoDetails.isLiveContent();
-            formatInfo.mIsLiveDvrDisabled = videoDetails.isLive() && Boolean.FALSE.equals(videoDetails.isLiveDvrEnabled());
+            formatInfo.mIsLiveDvrDisabled = videoDetails.isLiveDvrDisabled();
             formatInfo.mIsLowLatencyLiveStream = videoDetails.isLowLatencyLiveStream();
         }
 

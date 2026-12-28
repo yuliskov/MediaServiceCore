@@ -23,6 +23,13 @@ public interface MediaItemMetadata {
     boolean isLive();
     String getLiveChatKey();
     String getCommentsKey();
+    /**
+     * The number of comments, as YouTube words it in the language of the app ("212", "1.1K").
+     * Null when YouTube doesn't tell it, e.g. comments turned off or a live stream.
+     */
+    default String getCommentCount() {
+        return null;
+    }
     boolean isUpcoming();
     String getChannelId();
     String getParams();

@@ -215,15 +215,15 @@ internal object FormatInfoWrapper {
 
     private fun resetClientInt() {
         mRecentClient = null
-        persistClient()
+        persistClient(null)
     }
 
-    private fun persistClient() {
+    private fun persistClient(client: Pair<AppClient, ProviderType>?) {
         if (!GlobalPreferences.isInitialized()) {
-            return;
+            return
         }
 
-        val appClient = mRecentClient?.first
+        val appClient = client?.first
 
         val ordinal = appClient?.ordinal ?: -1
 
@@ -232,11 +232,14 @@ internal object FormatInfoWrapper {
     }
 
     private fun persistRecentClient(client: Pair<AppClient, ProviderType>, videoInfo: MediaItemFormatInfo?) {
-        if (videoInfo == null || videoInfo.isUnplayable() || client == mRecentClient) {
+        if (videoInfo == null || videoInfo.isUnplayable()) {
             return
         }
 
-        mRecentClient = client
-        persistClient()
+        // Skip live and past live because they may have a glitches
+        if (!videoInfo.isLive && !videoInfo.isLiveContent)
+            mRecentClient = client
+
+        persistClient(client)
     }
 }

@@ -18,6 +18,7 @@ import com.liskovsoft.youtubeapi.videoinfo.models.VideoInfoReel;
 
 import java.util.List;
 
+import kotlin.LazyKt;
 import retrofit2.Call;
 
 public class VideoInfoService extends VideoInfoServiceBase {
@@ -163,16 +164,10 @@ public class VideoInfoService extends VideoInfoServiceBase {
         return videoInfo.getVideoInfo();
     }
 
-    private VideoInfoHls getVideoInfoIOSHls(String videoId, String clickTrackingParams) {
-        String videoInfoQuery = VideoInfoApiHelper.getVideoInfoQuery(IOS_CLIENT, videoId, clickTrackingParams);
-        return getVideoInfoHls(IOS_CLIENT, videoInfoQuery);
-    }
-
-    private VideoInfoHls getVideoInfoHls(AppClient client, String videoInfoQuery) {
-        Call<VideoInfoHls> wrapper = mVideoInfoApi.getVideoInfoHls(videoInfoQuery, mAppService.getVisitorData(),
-                client.getUserAgent(), client.getInnerTubeName(), client.getClientVersion());
-
-        return RetrofitHelper.get(wrapper, client.isAuthSupported() && mUseAuth);
+    private Call<VideoInfoHls> prepareVideoInfoIOSHls(String videoId, String clickTrackingParams) {
+        String query = VideoInfoApiHelper.getVideoInfoQuery(IOS_CLIENT, videoId, clickTrackingParams);
+        return mVideoInfoApi.getVideoInfoHls(query, mAppService.getVisitorData(),
+                IOS_CLIENT.getUserAgent(), IOS_CLIENT.getInnerTubeName(), IOS_CLIENT.getClientVersion());
     }
 
     private void applyFixesIfNeeded(VideoInfo result, String videoId, String clickTrackingParams) {
@@ -182,16 +177,22 @@ public class VideoInfoService extends VideoInfoServiceBase {
 
         boolean oldUseAuth = mUseAuth;
 
-        if (shouldObtainExtendedFormats(result) || result.isStoryboardBroken()) {
+        if (shouldObtainExtendedFormats(result)) {
             Log.d(TAG, "Enable high bitrate formats...");
-            mUseAuth = false;
-            VideoInfoHls videoInfoHls = getVideoInfoIOSHls(videoId, clickTrackingParams);
-            if (videoInfoHls != null && shouldObtainExtendedFormats(result)) {
+            VideoInfoHls videoInfoHls = RetrofitHelper.get(prepareVideoInfoIOSHls(videoId, clickTrackingParams), false);
+            if (videoInfoHls != null) {
                 result.setHlsManifestUrl(videoInfoHls.getHlsManifestUrl());
+                if (result.isStoryboardBroken()) {
+                    result.setStoryboardSpec(videoInfoHls.getStoryboardSpec());
+                }
             }
-            if (videoInfoHls != null && result.isStoryboardBroken()) {
-                result.setStoryboardSpec(videoInfoHls.getStoryboardSpec());
-            }
+        } else if (result.isStoryboardBroken()) {
+            // Capture the current playback session before another video starts. Only send the request for previews.
+            Call<VideoInfoHls> request = prepareVideoInfoIOSHls(videoId, clickTrackingParams);
+            result.setStoryboardFallback(LazyKt.lazy(() -> {
+                VideoInfoHls fallback = RetrofitHelper.get(request.clone(), false);
+                return fallback != null ? fallback.getStoryboardSpec() : null;
+            }));
         }
 
         // TV and others has a limited number of auto generated subtitles

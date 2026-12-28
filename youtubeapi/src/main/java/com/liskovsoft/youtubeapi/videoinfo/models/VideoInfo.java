@@ -17,6 +17,8 @@ import com.liskovsoft.youtubeapi.videoinfo.models.formats.RegularVideoFormat;
 import java.util.ArrayList;
 import java.util.List;
 
+import kotlin.Lazy;
+
 public class VideoInfo {
     private static final String PARAM_EVENT_ID = "ei";
     private static final String PARAM_VM = "vm";
@@ -95,6 +97,7 @@ public class VideoInfo {
                "$.storyboards.playerLiveStoryboardSpecRenderer.spec",
     })
     private String mStoryboardSpec;
+    private Lazy<String> mStoryboardFallback;
 
     @JsonPath("$.playabilityStatus.errorScreen.playerLegacyDesktopYpcTrailerRenderer.trailerVideoId")
     private String mTrailerVideoId;
@@ -193,6 +196,14 @@ public class VideoInfo {
 
     public void setHlsManifestUrl(String hlsManifestUrl) {
         mHlsManifestUrl = hlsManifestUrl;
+    }
+
+    public void setStoryboardFallback(Lazy<String> fallback) {
+        mStoryboardFallback = fallback;
+    }
+
+    public Lazy<String> getStoryboardFallback() {
+        return mStoryboardFallback;
     }
 
     public void setStoryboardSpec(String storyboardSpec) {

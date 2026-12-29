@@ -164,8 +164,8 @@ public class LoungeService {
         if (mScreenName == null) {
             mScreenName = String.format(
                     "%s (%s)",
-                    Helpers.getUserDeviceName(GlobalPreferences.context()),
-                    AppInfoHelpers.getAppLabel(GlobalPreferences.context())
+                    AppInfoHelpers.getAppLabel(GlobalPreferences.context()),
+                    Helpers.getUserDeviceName(GlobalPreferences.context())
             );
         }
 

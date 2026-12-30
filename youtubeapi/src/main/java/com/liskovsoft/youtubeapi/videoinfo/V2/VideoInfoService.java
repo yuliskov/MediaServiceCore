@@ -61,9 +61,9 @@ public class VideoInfoService extends VideoInfoServiceBase {
         }
 
         // Temp Live seeking fix. Fallback to DASH
-        if (result.getVideoDetails() != null && result.getVideoDetails().isLiveDvrDisabled()) {
-            VideoInfo videoInfoReal = getVideoInfoReal(AppClient.TV_DOWNGRADED, videoId, clickTrackingParams);
-            if (!videoInfoReal.isUnplayable()) {
+        if (client != TV_CLIENT && result.getVideoDetails() != null && result.getVideoDetails().isLiveDvrDisabled()) {
+            VideoInfo videoInfoReal = getVideoInfoReal(TV_CLIENT, videoId, clickTrackingParams);
+            if (videoInfoReal != null && !videoInfoReal.isUnplayable()) {
                 result = videoInfoReal;
             }
         }

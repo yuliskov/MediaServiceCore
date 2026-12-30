@@ -241,6 +241,10 @@ internal fun ReelWatchEndpoint.getStyle(): String? = overlay?.reelPlayerOverlayR
 ///////
 
 private const val SUBSCRIPTIONS_BROWSE_ID = "FEsubscriptions"
+private const val CHANNEL_VIDEOS_ROW_PREFIX = "EgZ2aWRlb3MYAyAAcA"
+
+internal fun Shelf.isChannelVideosRow() =
+    shelfRenderer?.endpoint?.getParams()?.startsWith(CHANNEL_VIDEOS_ROW_PREFIX) == true
 
 internal fun BrowseResultTV.getShelves(): List<Shelf?>? = getContent()?.sectionListRenderer?.contents
     ?.filter { it?.shelfRenderer != null } // skip promoShelfRenderer
@@ -251,7 +255,7 @@ internal fun BrowseResultTV.getShelves(): List<Shelf?>? = getContent()?.sectionL
             params != null && Helpers.startsWithAny(
                 params,
                 "EgZ2aWRlb3MYAyACOAJwA", // Live
-                "EgZ2aWRlb3MYAyAAcA", // Videos
+                CHANNEL_VIDEOS_ROW_PREFIX, // Videos
                 "EgZ2aWRlb3MYAyACOARwA" // Past Streams
             )
         }

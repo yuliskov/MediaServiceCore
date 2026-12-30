@@ -30,6 +30,10 @@ public interface MediaGroup {
     int TYPE_PLAYBACK_QUEUE = 21;
     int TYPE_BLOCKED_CHANNELS = 22;
     int getType();
+
+    default boolean isChannelVideosRow() {
+        return false;
+    }
     @Nullable
     List<MediaItem> getMediaItems();
     String getTitle();

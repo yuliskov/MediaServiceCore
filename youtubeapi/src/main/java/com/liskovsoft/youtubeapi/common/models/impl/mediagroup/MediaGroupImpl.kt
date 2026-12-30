@@ -87,6 +87,7 @@ internal data class ShelfSectionMediaGroup(
     private val shelf: Shelf,
     private val options: MediaGroupOptions
 ): BaseMediaGroup(options) {
+    override fun isChannelVideosRow(): Boolean = shelf.isChannelVideosRow()
     override fun getItemWrappersInt(): List<ItemWrapper?>? = shelf.getItems()
     override fun getNextPageKeyInt(): String? = shelf.getContinuationToken()
     override fun getTitleInt(): String? = shelf.getTitle()

@@ -66,6 +66,14 @@ internal object PlaylistGroupServiceImpl : MediaServicePrefs.ProfileChangeListen
     }
 
     @JvmStatic
+    fun createPlaylistGroup(id: String?, title: String, iconUrl: String?, items: List<Item>): ItemGroup {
+        if (id == null)
+            return createPlaylistGroup(title, iconUrl, items)
+
+        return ItemGroupImpl(id = id, title = title, iconUrl = iconUrl, items = items.toMutableList())
+    }
+
+    @JvmStatic
     fun createPlaylistGroup(id: String, title: String, iconUrl: String?): ItemGroup {
         return ItemGroupImpl(id = id, title = title, iconUrl = iconUrl, items = mutableListOf())
     }

@@ -1,12 +1,15 @@
 package com.liskovsoft.googlecommon.common.helpers
 
+import android.os.Build
 import com.google.net.cronet.okhttptransport.CronetInterceptor
 import com.liskovsoft.sharedutils.cronet.CronetManager
 import com.liskovsoft.sharedutils.okhttp.OkHttpManager
+import com.liskovsoft.sharedutils.okhttp.VpnProxyFallback
 import com.liskovsoft.youtubeapi.common.helpers.AppConstants
 import com.liskovsoft.youtubeapi.app.AppService
 import okhttp3.Headers
 import okhttp3.HttpUrl
+import okhttp3.Interceptor
 import okhttp3.OkHttpClient
 import okhttp3.Request
 import java.util.concurrent.CopyOnWriteArrayList
@@ -71,7 +74,18 @@ internal object RetrofitOkHttpHelper {
     }
 
     private fun addCommonHeaders(builder: OkHttpClient.Builder) {
-        builder.addInterceptor { chain ->
+        // Prepare headers and one-shot auth exclusions exactly once before optional tunnel recovery.
+        val interceptors = builder.interceptors()
+        val index = if (
+            Build.VERSION.SDK_INT >= Build.VERSION_CODES.N_MR1 &&
+            interceptors.lastOrNull() is VpnProxyFallback
+        ) {
+            interceptors.lastIndex
+        } else {
+            interceptors.size
+        }
+
+        interceptors.add(index, Interceptor { chain ->
             val request = chain.request()
             val headers = request.headers()
             val requestBuilder = request.newBuilder()
@@ -101,7 +115,7 @@ internal object RetrofitOkHttpHelper {
             }
 
             chain.proceed(requestBuilder.build())
-        }
+        })
     }
 
     private fun applyHeaders(newHeaders: Map<String, String?>, oldHeaders: Headers, builder: Request.Builder) {

@@ -6,6 +6,7 @@ import com.liskovsoft.googlecommon.common.helpers.YouTubeHelper;
 import com.liskovsoft.sharedutils.helpers.Helpers;
 import com.liskovsoft.googlecommon.common.converters.jsonpath.JsonPath;
 import com.liskovsoft.youtubeapi.formatbuilders.utils.ITagUtils;
+import com.liskovsoft.youtubeapi.formatbuilders.utils.XTags;
 import com.liskovsoft.youtubeapi.videoinfo.models.VideoUrlHolder;
 
 import java.util.List;
@@ -132,6 +133,20 @@ public class VideoFormat {
 
     public boolean isVb() {
         return mIsVb;
+    }
+
+    /**
+     * Upscaled by YouTube's servers from a lower resolution (see XTags)
+     */
+    public boolean isSr() {
+        return XTags.isSr(mXtags, getUrlHolder().getXtags());
+    }
+
+    /**
+     * Made for one of the video's dubs (see XTags)
+     */
+    public boolean isDubPicture() {
+        return XTags.isDubPicture(mXtags, getUrlHolder().getXtags());
     }
 
     public String getContentLength() {

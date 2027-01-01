@@ -16,6 +16,17 @@ public interface MediaFormat extends Comparable<MediaFormat> {
      * Voice boost variant (speech enhanced, music/ambience lowered). YouTube serves it as a separate copy of the same itag.
      */
     boolean isVb();
+    /**
+     * Upscaled by YouTube's servers from a lower resolution ("super resolution"), e.g. the 1080p of a video uploaded in 720p. It may
+     * have the itag of a real format.
+     */
+    boolean isSr();
+    /**
+     * A picture made for one of the video's dubs, not for the original sound: the format's "vsat" tag names its language (e.g. pt-BR)
+     */
+    default boolean isDubPicture() {
+        return false;
+    }
 
     // DASH
     String getClen();

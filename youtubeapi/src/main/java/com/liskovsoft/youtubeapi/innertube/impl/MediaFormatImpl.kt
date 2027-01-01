@@ -7,6 +7,7 @@ import com.liskovsoft.mediaserviceinterfaces.data.MediaFormat.FORMAT_TYPE_SABR
 import com.liskovsoft.mediaserviceinterfaces.data.MediaFormat.FORMAT_TYPE_REGULAR
 import com.liskovsoft.sharedutils.helpers.Helpers
 import com.liskovsoft.youtubeapi.formatbuilders.utils.ITagUtils
+import com.liskovsoft.youtubeapi.formatbuilders.utils.XTags
 import com.liskovsoft.youtubeapi.innertube.models.StreamingFormat
 import com.liskovsoft.youtubeapi.innertube.utils.getIndexRange
 import com.liskovsoft.youtubeapi.innertube.utils.getInitRange
@@ -26,6 +27,8 @@ internal data class MediaFormatImpl(private val streamingFormat: StreamingFormat
     private val _iTag by lazy { streamingFormat.itag?.takeIf { it != 0 }?.toString() ?: "" }
     private val _isDrc by lazy { streamingFormat.isDrc ?: false }
     private val _isVb by lazy { streamingFormat.isVb ?: false }
+    private val _isSr by lazy { XTags.isSr(streamingFormat.xtags, urlHolder.getXtags()) }
+    private val _isDubPicture by lazy { XTags.isDubPicture(streamingFormat.xtags, urlHolder.getXtags()) }
     private val _clen by lazy { streamingFormat.contentLength }
     private val _bitrate by lazy { streamingFormat.bitrate?.takeIf { it != 0 }?.toString() ?: "" }
     private val _projectionType by lazy { streamingFormat.projectionType }
@@ -59,6 +62,8 @@ internal data class MediaFormatImpl(private val streamingFormat: StreamingFormat
 
     override fun isDrc() = _isDrc
     override fun isVb() = _isVb
+    override fun isSr() = _isSr
+    override fun isDubPicture() = _isDubPicture
 
     override fun getClen() = _clen
 

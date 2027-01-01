@@ -17,6 +17,7 @@ private const val PARAM_SIGNATURE_SPECIAL = "sig"
 private const val PARAM_SIGNATURE_SPECIAL_MARK = "lsig"
 private const val PARAM_EVENT_ID = "ei"
 private const val PARAM_N = "n"
+private const val PARAM_XTAGS = "xtags"
 
 internal class VideoUrlHolder(private var url: String? = null,
                               private var cipher: String? = null,
@@ -106,6 +107,13 @@ internal class VideoUrlHolder(private var url: String? = null,
         val acont = xtagsQuery.get("acont")
         // original, descriptive, dubbed, dubbed-auto, secondary
         return if (lang != null && acont != null) String.format("%s (%s)", YouTubeHelper.exoNameFix(lang), acont) else lang
+    }
+
+    /**
+     * E.g. "acont=dubbed:lang=ar", "sr=1" (see XTags)
+     */
+    fun getXtags(): String? {
+        return getParam(PARAM_XTAGS)
     }
 
     fun getParam(paramName: String?): String? {

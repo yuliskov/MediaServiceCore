@@ -203,8 +203,12 @@ internal data class ReelWatchEndpoint(
     val playerParams: String?,
     val params: String?,
     val thumbnail: ThumbnailItem?,
-    val overlay: Overlay?
+    val overlay: Overlay?,
+    val adClientParams: AdClientParams? = null // set on the ads mixed into the Shorts feed
 ) {
+    data class AdClientParams(
+        val isAd: Boolean?
+    )
     data class Overlay(
         val reelPlayerOverlayRenderer: ReelPlayerOverlayRenderer?
     )

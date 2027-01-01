@@ -231,9 +231,10 @@ internal fun ReelResult.getBrowseId(): String? = getPlayerHeader()?.channelNavig
 internal fun ReelResult.getFeedbackTokens(): List<String?>? = overlay?.reelPlayerOverlayRenderer?.menu?.getFeedbackTokens()
 internal fun ReelResult.getContinuationToken(): String? = sequenceContinuation ?: continuationEndpoint?.continuationCommand?.token
 
-internal fun ReelContinuationResult.getItems(): List<ReelWatchEndpoint?>? = entries?.mapNotNull { it?.command?.reelWatchEndpoint }
+internal fun ReelContinuationResult.getItems(): List<ReelWatchEndpoint?>? = entries?.mapNotNull { it?.command?.reelWatchEndpoint }?.filterNot { it.isAd() }
 internal fun ReelContinuationResult.getContinuationToken(): String? = continuation ?: continuationEndpoint?.continuationCommand?.token
 
+internal fun ReelWatchEndpoint.isAd(): Boolean = adClientParams?.isAd == true
 internal fun ReelWatchEndpoint.getVideoId(): String? = videoId
 internal fun ReelWatchEndpoint.getThumbnails(): ThumbnailItem? = thumbnail
 internal fun ReelWatchEndpoint.getStyle(): String? = overlay?.reelPlayerOverlayRenderer?.style
